@@ -9,7 +9,7 @@
   --lilac: hue-rotate(43deg) saturate(.55) brightness(1.04);
   --slate: hue-rotate(27deg) saturate(.47) brightness(.925);
   --iris: hue-rotate(60deg) saturate(.65) brightness(1.005);
-  --orb-image: url("./orb.webp?v=15");
+  --orb-image: url("./orb.webp?v=16");
   background: #eaf4ff;
   --size: min(84vw, 67vh, 720px);
   --lift: min(1vh, 10px);
@@ -500,3 +500,53 @@ html[data-theme="night"] { background: #10182b; color-scheme: dark; }
 }
 [data-theme="night"] .bottom-controls button:active { background: #304461; }
 [data-theme="night"] :is(button, #menu-toggle):focus-visible { outline-color: #aabfee; }
+
+[data-practice="hoff"],
+main:has(.practices [data-practice="hoff"][aria-pressed="true"]) {
+  --practice-color: hue-rotate(15deg) saturate(.62) brightness(1.015);
+}
+#hoff-controls {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 7px;
+  white-space: nowrap;
+}
+#hoff-controls[hidden], #hoff-release[hidden] { display: none; }
+main:has(#hoff-controls:not([hidden])) #side {
+  bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+}
+#hoff-intro {
+  width: min(358px, calc(100vw - 28px));
+  padding: 18px;
+  border: 1px solid #fff;
+  border-radius: 20px;
+  color: #294870;
+  background: #f5faff;
+  font: 430 .9rem/1.45 system-ui, sans-serif;
+}
+#hoff-intro::backdrop { background: #304a7650; }
+#hoff-intro h2 { margin: 0; font: 560 1.15rem/1.3 system-ui, sans-serif; }
+.hoff-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#hoff-intro button, #hoff-controls button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #6f91b950;
+  border-radius: 12px;
+  color: #294870;
+  background: #ebf4ff;
+  font: 500 .82rem/1.25 system-ui, sans-serif;
+  cursor: pointer;
+}
+#hoff-start, #hoff-release { background: #d7e8fc !important; }
+[data-theme="night"] #hoff-intro { color: #e0e8fa; background: #1d2941; border-color: #3c4b67; }
+[data-theme="night"] #hoff-intro::backdrop { background: #090f20a8; }
+[data-theme="night"] :is(#hoff-intro,#hoff-controls) button { color: #e0e8fa; background: #293957 !important; }
+@media (max-width:440px) {
+  main:has(#hoff-controls:not([hidden])) #install-offer:has(#install-help:not([hidden])) {
+    bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+  }
+}

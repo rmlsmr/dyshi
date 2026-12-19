@@ -18,7 +18,14 @@
   };
   const longExhale = [['in',4,1], ['out',6,0]];
   const repeat = (cycle, count) => Array.from({length:count}, () => cycle).flat();
+  const hoffBreaths = [['in',3,1,'Вдох носом'], ['out',3,0,'Выдох ртом']];
+  const hoff = [30,40,50,60].flatMap((maximum, i) => [
+    ...repeat(hoffBreaths, 10),
+    ['hold',maximum,0,'Задержка до ' + maximum + ' с · цикл ' + (i + 1) + '/4'],
+    ['rest',45,0,'Спокойный вдох и отдых']
+  ]);
   const programs = {
+    hoff,
     minute: repeat(phasesByPractice.usual, 6),
     switch: [...repeat(phasesByPractice.usual, 6), ...repeat(phasesByPractice.sigh, 3), ...repeat(phasesByPractice.usual, 3)],
     long: repeat(longExhale, 18),
@@ -58,6 +65,10 @@
   const menu = document.getElementById('mode-menu');
   const menuToggle = document.getElementById('menu-toggle');
   const menuClose = document.getElementById('menu-close');
+  const hoffIntro = document.getElementById('hoff-intro');
+  const hoffControls = document.getElementById('hoff-controls');
+  const hoffRelease = document.getElementById('hoff-release');
+  let pendingHoff;
   let choices = [...quick.children];
   const menuChoices = [...menu.querySelectorAll('[data-practice]')];
   const defaults = choices.map(choice => choice.dataset.practice);
@@ -161,7 +172,7 @@
       target.set(pcm);
     } else {
       for (const phase of practice.phases) {
-        if (phase.kind !== 'hold') target.set(samplesForPhase(phase), phase.start * rate);
+        if (phase.kind !== 'hold' && phase.kind !== 'rest') target.set(samplesForPhase(phase), phase.start * rate);
       }
     }
     if (!practice.finite) buffers.set(practice.name, buffer);
@@ -205,8 +216,18 @@
     ], {duration:2400, fill:'both'});
   }
 
-  function selectPractice(choice, event) {
+  function selectPractice(choice, event, confirmed = false) {
     const next = choice.dataset.practice;
+    if (next === 'hoff' && !confirmed && practice.name !== 'hoff') {
+      pendingHoff = choice;
+      hoffIntro.showModal();
+      return;
+    }
+    if (next === 'hoff' && !confirmed && finished) {
+      pendingHoff = choice;
+      hoffIntro.showModal();
+      return;
+    }
     if (practice.name === next && !finished) {
       record(next);
       enable(event);
@@ -217,6 +238,8 @@
     detach();
     practice = practices[next];
     finished = false;
+    hoffControls.hidden = next !== 'hoff';
+    hoffRelease.hidden = true;
     countdown.hidden = true;
     countdown.textContent = "";
     offset = last = 0;
@@ -270,6 +293,10 @@
     finished = true;
     orb.style.transform = 'scale(0.420000)';
     holdRing.style.opacity = '0';
+    if (practice.name === 'hoff') {
+      hoffControls.hidden = true;
+      if (side) side.textContent = '';
+    }
     countdown.hidden = true;
     countdown.textContent = '';
     detach();
@@ -289,6 +316,10 @@
       countdown.hidden = time < 2.4 || titleAnimation?.playState === 'running';
     }
     const {phase, part} = phaseAt(time);
+    if (practice.name === 'hoff') {
+      const holding = phase.kind === 'hold';
+      if (hoffRelease.hidden === holding) hoffRelease.hidden = !holding;
+    }
     const size = phase.from + (phase.to - phase.from) * ease(part);
     orb.style.transform = 'scale(' + (.42 + .58 * size).toFixed(6) + ')';
     // Fade from the same phase clock as the sphere and the silent audio hold.
@@ -412,6 +443,10 @@
       detach();
       context?.suspend().catch(() => {});
     } else {
+      if (practice.name === 'hoff' && !finished) {
+        const {phase} = phaseAt(offset);
+        if (phase.kind === 'hold') offset = last = phase.start + phase.duration;
+      }
       baseline = now;
       hidden = false;
       draw();
@@ -450,12 +485,12 @@
   const edge = 24;
   const minSwipe = 48;
   const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
-  const overControl = target => target?.closest?.('button, a, input, select, textarea, [role="button"], [contenteditable]');
+  const overControl = target => target?.closest?.('button, a, input, select, textarea, dialog, [role="button"], [contenteditable]');
   const swipeListener = {passive:true, capture:true};
 
   window.addEventListener('touchstart', event => {
     swipe = undefined;
-    if (menu.open || event.touches.length !== 1 || overControl(event.target) || isZoomed()) return;
+    if (menu.open || hoffIntro.open || event.touches.length !== 1 || overControl(event.target) || isZoomed()) return;
     const {identifier, clientX:x, clientY:y} = event.touches[0];
     if (x <= edge || x >= window.innerWidth - edge ||
         y <= edge || y >= window.innerHeight - edge) return;
@@ -485,18 +520,46 @@
     // Touch events retain their original target. Also check the release point.
     if (overControl(document.elementFromPoint(touch.clientX, touch.clientY))) return;
     const current = choices.findIndex(choice => choice.dataset.practice === practice.name);
-    const next = choices[current + (dx < 0 ? 1 : -1)];
-    if (next) selectPractice(next, event);
+    const step = dx < 0 ? 1 : -1;
+    let index = current + step;
+    if (choices[index]?.dataset.practice === 'hoff') index += step;
+    if (choices[index]) selectPractice(choices[index], event);
   }, swipeListener);
 
   updateChoices();
   draw();
   for (const type of ['pointerdown','pointerup','touchend','click','keydown']) {
     window.addEventListener(type, event => {
-      if (!event.target?.closest?.('.bottom-controls, #install-offer, [data-practice], #menu-toggle, dialog')) enable(event);
+      if (!event.target?.closest?.('.bottom-controls, #install-offer, #hoff-controls, [data-practice], #menu-toggle, dialog')) enable(event);
     }, {passive:true, capture:true});
   }
   sound.addEventListener('click', toggleSound);
+  document.getElementById('hoff-cancel').addEventListener('click', () => hoffIntro.close());
+  document.getElementById('hoff-start').addEventListener('click', event => {
+    const choice = pendingHoff;
+    hoffIntro.close();
+    if (choice) selectPractice(choice, event, true);
+  });
+  document.getElementById('hoff-stop').addEventListener('click', () => {
+    if (practice.name === 'hoff' && !finished) {
+      cancelAnimationFrame(frame);
+      finishProgram();
+    }
+  });
+  hoffRelease.addEventListener('click', event => {
+    if (practice.name !== 'hoff' || finished) return;
+    const {phase} = phaseAt(last);
+    if (phase.kind !== 'hold') return;
+    const wasPlaying = playing;
+    detach();
+    offset = last = phase.start + phase.duration;
+    baseline = wallTime();
+    render(last);
+    if (wasPlaying) {
+      enable(event);
+      if (track) setPlaying(true);
+    }
+  });
   quick.addEventListener('click', event => {
     const choice = event.target.closest('[data-practice]');
     if (choice) selectPractice(choice, event);
@@ -535,7 +598,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v15 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v15') + ' audio=' + cachedBreath?.status);
+        check('v16 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v16') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);

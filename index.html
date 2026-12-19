@@ -22,11 +22,11 @@
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
   <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
-  <link rel="preload" as="image" href="./orb.webp?v=15">
-  <link rel="stylesheet" href="./style.css?v=15">
+  <link rel="preload" as="image" href="./orb.webp?v=16">
+  <link rel="stylesheet" href="./style.css?v=16">
   <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
-  <script defer src="./controls.js?v=15"></script>
-  <script defer src="./app.js?v=15"></script>
+  <script defer src="./controls.js?v=16"></script>
+  <script defer src="./app.js?v=16"></script>
 </head>
 <body>
   <main aria-label="ДЫШИ">
@@ -69,6 +69,7 @@
         <li><button type="button" data-practice="bee" aria-label="Дыхание пчелы" aria-pressed="false"><span>Дыхание пчелы</span></button></li>
         <li><button type="button" data-practice="ocean" aria-label="Океаническое дыхание" aria-pressed="false"><span>Океаническое дыхание</span></button></li>
         <li><button type="button" data-practice="cool" aria-label="Охлаждающее дыхание" aria-pressed="false"><span>Охлаждающее дыхание</span></button></li>
+        <li><button type="button" data-practice="hoff" aria-label="Вим Хофф 2.0" aria-pressed="false"><span>Вим Хофф 2.0</span><small>≈ 10:00</small></button></li>
       </ul>
       <h2>Программы</h2>
       <ul class="mode-list">
@@ -78,6 +79,16 @@
         <li><button type="button" data-practice="square" aria-label="Квадрат" aria-pressed="false"><span>Квадрат</span><small>4:00</small></button></li>
         <li><button type="button" data-practice="smooth" aria-label="Плавный выдох" aria-pressed="false"><span>Плавный выдох</span><small>5:00</small></button></li>
       </ul>
+    </dialog>
+    <div id="hoff-controls" hidden>
+      <button id="hoff-release" type="button" hidden>Дышать сейчас</button>
+      <button id="hoff-stop" type="button">Завершить</button>
+    </div>
+    <dialog id="hoff-intro" aria-labelledby="hoff-heading">
+      <h2 id="hoff-heading">Вим Хофф 2.0</h2>
+      <p>Четыре цикла дыхания с задержкой и восстановлением. Выполняйте сидя или лёжа. Не делайте это в воде, перед нырянием или за рулём.</p>
+      <p>Дышите без усилия. При желании вдохнуть нажмите «Дышать сейчас». При головокружении или дискомфорте завершите практику.</p>
+      <div class="hoff-actions"><button id="hoff-cancel" type="button" autofocus>Назад</button><button id="hoff-start" type="button">Начать</button></div>
     </dialog>
   </main>
 </body>
