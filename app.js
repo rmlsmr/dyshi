@@ -9,7 +9,12 @@
     sigh: [['in',3,.79], ['topup',1,1], ['out',6,0]],
     '478': [['in',4,1], ['hold',7,1], ['out',8,0]],
     alternate: [['in',4,1,'Вдох слева'], ['out',4,0,'Выдох справа'],
-      ['in',4,1,'Вдох справа'], ['out',4,0,'Выдох слева']]
+      ['in',4,1,'Вдох справа'], ['out',4,0,'Выдох слева']],
+    belly: [['in',4,1], ['out',6,0]],
+    lips: [['in',4,1], ['out',6,0]],
+    bee: [['in',4,1], ['out',6,0]],
+    ocean: [['in',5,1], ['out',5,0]],
+    cool: [['in',4,1], ['out',5,0]]
   };
   const longExhale = [['in',4,1], ['out',6,0]];
   const repeat = (cycle, count) => Array.from({length:count}, () => cycle).flat();
@@ -39,6 +44,14 @@
   const greeting = document.getElementById('greeting');
   const practiceTitle = document.getElementById('practice-title');
   let titleAnimation;
+  const tip = document.getElementById('practice-tip');
+  const tips = {
+    belly: 'На вдохе живот мягко поднимается.',
+    lips: 'На выдохе слегка соберите губы.',
+    bee: 'На выдохе тихо произнесите «м-м-м».',
+    ocean: 'Дышите носом с едва слышным шумом.',
+    cool: 'Вдох через свёрнутый язык, выдох через нос.'
+  };
   const side = document.getElementById('side');
   const countdown = document.getElementById('countdown');
   const quick = document.querySelector('.practices');
@@ -209,6 +222,7 @@
     offset = last = 0;
     baseline = wallTime();
     record(next);
+    tip.textContent = tips[next] || '';
     showPracticeTitle(choice.getAttribute('aria-label'));
     render(last);
     if (restartFrame && !hidden) frame = requestAnimationFrame(draw);
@@ -241,7 +255,8 @@
   // successful resume alone. Wait for a non-silent frame after the gain ramp.
   function setPlaying(value) {
     playing = value;
-    sound.textContent = value ? 'Выключить звук' : 'Включить звук';
+    sound.setAttribute('aria-label', value ? 'Выключить звук' : 'Включить звук');
+    sound.setAttribute('aria-pressed', String(value));
   }
   function confirmSound() {
     if (playing || !track || !probe || context.state !== 'running') return;
@@ -478,7 +493,7 @@
   draw();
   for (const type of ['pointerdown','pointerup','touchend','click','keydown']) {
     window.addEventListener(type, event => {
-      if (!event.target?.closest?.('#sound, [data-practice], #menu-toggle, dialog')) enable(event);
+      if (!event.target?.closest?.('.bottom-controls, #install-offer, [data-practice], #menu-toggle, dialog')) enable(event);
     }, {passive:true, capture:true});
   }
   sound.addEventListener('click', toggleSound);
@@ -520,7 +535,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v14 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v14') + ' audio=' + cachedBreath?.status);
+        check('v15 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v15') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);

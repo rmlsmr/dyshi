@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f0f7ff">
+  <script>
+    try {
+      if (localStorage.getItem('dyshi-theme') === 'night') {
+        document.documentElement.dataset.theme = 'night';
+        document.querySelector('meta[name="theme-color"]').content = '#10182b';
+      }
+    } catch {}
+  </script>
+  <style>html[data-theme="night"]{background:#10182b;color-scheme:dark}</style>
   <meta name="description" content="Дыхание в ритме шара. Пять секунд на вдох и пять на выдох.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Дыши">
@@ -13,10 +22,11 @@
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
   <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
-  <link rel="preload" as="image" href="./orb.webp?v=14">
-  <link rel="stylesheet" href="./style.css?v=14">
+  <link rel="preload" as="image" href="./orb.webp?v=15">
+  <link rel="stylesheet" href="./style.css?v=15">
   <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
-  <script defer src="./app.js?v=14"></script>
+  <script defer src="./controls.js?v=15"></script>
+  <script defer src="./app.js?v=15"></script>
 </head>
 <body>
   <main aria-label="ДЫШИ">
@@ -36,7 +46,16 @@
       <button type="button" data-practice="alternate" aria-label="Попеременное дыхание" aria-pressed="false"></button>
     </nav>
     <p id="side" role="status" aria-live="polite" aria-atomic="true"></p>
-    <button id="sound" type="button">Включить звук</button>
+    <p id="practice-tip" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="bottom-controls">
+      <button id="theme-toggle" type="button" aria-label="Включить ночную тему" aria-pressed="false"><svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14A8 8 0 0 1 10 4a8.4 8.4 0 1 0 10 10Z"/></svg><svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
+      <button id="sound" type="button" aria-label="Включить звук" aria-pressed="false"><svg class="icon-muted" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m16 10 5 5m0-5-5 5"/></svg><svg class="icon-audible" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></button>
+    </div>
+    <section id="install-offer" aria-label="Установка приложения" hidden>
+      <button id="install-action" type="button" aria-describedby="install-help">Установить «Дыши»</button>
+      <button id="install-dismiss" type="button" aria-label="Закрыть предложение установки">×</button>
+      <p id="install-help" role="status" hidden></p>
+    </section>
     <dialog id="mode-menu" aria-labelledby="menu-heading">
       <div class="menu-heading"><h2 id="menu-heading">Практики</h2><button id="menu-close" type="button" aria-label="Закрыть меню" autofocus>×</button></div>
       <ul class="mode-list">
@@ -45,6 +64,11 @@
         <li><button type="button" data-practice="sigh" aria-label="Физиологический вздох" aria-pressed="false"><span>Физиологический вздох</span></button></li>
         <li><button type="button" data-practice="478" aria-label="4–7–8" aria-pressed="false"><span>4–7–8</span></button></li>
         <li><button type="button" data-practice="alternate" aria-label="Попеременное дыхание" aria-pressed="false"><span>Попеременное дыхание</span></button></li>
+        <li><button type="button" data-practice="belly" aria-label="Дыхание животом" aria-pressed="false"><span>Дыхание животом</span></button></li>
+        <li><button type="button" data-practice="lips" aria-label="Выдох через сомкнутые губы" aria-pressed="false"><span>Выдох через сомкнутые губы</span></button></li>
+        <li><button type="button" data-practice="bee" aria-label="Дыхание пчелы" aria-pressed="false"><span>Дыхание пчелы</span></button></li>
+        <li><button type="button" data-practice="ocean" aria-label="Океаническое дыхание" aria-pressed="false"><span>Океаническое дыхание</span></button></li>
+        <li><button type="button" data-practice="cool" aria-label="Охлаждающее дыхание" aria-pressed="false"><span>Охлаждающее дыхание</span></button></li>
       </ul>
       <h2>Программы</h2>
       <ul class="mode-list">

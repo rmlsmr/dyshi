@@ -9,7 +9,7 @@
   --lilac: hue-rotate(43deg) saturate(.55) brightness(1.04);
   --slate: hue-rotate(27deg) saturate(.47) brightness(.925);
   --iris: hue-rotate(60deg) saturate(.65) brightness(1.005);
-  --orb-image: url("./orb.webp?v=14");
+  --orb-image: url("./orb.webp?v=15");
   background: #eaf4ff;
   --size: min(84vw, 67vh, 720px);
   --lift: min(1vh, 10px);
@@ -117,31 +117,37 @@ h1 {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-#sound {
+.bottom-controls {
   position: fixed;
-  z-index: 2;
-  right: 20px;
-  bottom: 18px;
-  right: calc(20px + env(safe-area-inset-right, 0px));
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  -webkit-appearance: none;
-  appearance: none;
-  min-height: 44px;
-  border: 1px solid rgb(255 255 255 / 58%);
-  border-radius: 999px;
-  padding: .6rem 1.0625rem;
-  font: 450 .875rem/1.25 -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
-  letter-spacing: -.01em;
-  color: #36567c;
-  background: rgb(255 255 255 / 40%);
-  box-shadow: 0 2px 10px rgb(57 98 148 / 5%);
-  cursor: pointer;
-  transition: transform .32s ease;
+  z-index: 3;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 7px;
 }
-#sound:focus-visible { outline: 2px solid #4c76a3; outline-offset: 3px; }
-#sound:active { transform: scale(.97); }
+.bottom-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff9e;
+  border-radius: 50%;
+  color: #36567c;
+  background: #ffffff68;
+  box-shadow: 0 2px 10px #3962940d;
+  cursor: pointer;
+}
+.bottom-controls button:active { background: #ffffffb0; }
+.bottom-controls button:focus-visible, #install-offer button:focus-visible {
+  outline: 2px solid #4c76a3;
+  outline-offset: 2px;
+}
+.icon-audible, .icon-sun { display: none; }
+#sound[aria-pressed="true"] .icon-audible, html[data-theme="night"] .icon-sun { display: block; }
+#sound[aria-pressed="true"] .icon-muted, html[data-theme="night"] .icon-moon { display: none; }
 @media (max-height: 420px) {
-  #sound { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .bottom-controls { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 }
 
 .practices {
@@ -375,3 +381,122 @@ main:has(.practices [data-practice="smooth"][aria-pressed="true"]) { --practice-
   }
 }
 @media (prefers-reduced-motion: reduce) { #countdown { animation: none; } }
+
+[data-practice="belly"],
+main:has(.practices [data-practice="belly"][aria-pressed="true"]) { --practice-color: var(--ice-blue); }
+[data-practice="lips"],
+main:has(.practices [data-practice="lips"][aria-pressed="true"]) { --practice-color: var(--deep-blue); }
+[data-practice="bee"],
+main:has(.practices [data-practice="bee"][aria-pressed="true"]) { --practice-color: var(--lilac); }
+[data-practice="ocean"],
+main:has(.practices [data-practice="ocean"][aria-pressed="true"]) { --practice-color: var(--twilight); }
+[data-practice="cool"],
+main:has(.practices [data-practice="cool"][aria-pressed="true"]) { --practice-color: var(--periwinkle); }
+#practice-tip {
+  position: fixed;
+  z-index: 2;
+  bottom: max(calc(72px + env(safe-area-inset-bottom, 0px)), 12vh);
+  left: 50%;
+  width: min(260px, 86vw);
+  transform: translateX(-50%);
+  margin: 0;
+  text-align: center;
+  color: #36567c;
+  font: 450 .875rem/1.42 system-ui, sans-serif;
+  pointer-events: none;
+}
+#install-offer {
+  position: fixed;
+  z-index: 3;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: calc(14px + env(safe-area-inset-left, 0px));
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  max-width: min(285px, calc(100vw - 140px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  padding: 0 2px 0 6px;
+  border: 1px solid #ffffff9e;
+  border-radius: 16px;
+  color: #36567c;
+  background: #f7fbffe8;
+  box-shadow: 0 3px 14px #3d628316;
+}
+#install-offer[hidden], #install-help[hidden] { display: none; }
+#install-offer button {
+  padding: 4px 6px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  font: 530 .8rem/1.25 system-ui, sans-serif;
+  cursor: pointer;
+}
+#install-dismiss { justify-self: stretch; text-align: center !important; font-size: 1.15rem !important; }
+#install-help {
+  grid-column: 1 / -1;
+  margin: 0 8px 10px;
+  font: 420 .78rem/1.43 system-ui, sans-serif;
+}
+@media (max-width: 440px) {
+  #install-offer:has(#install-help:not([hidden])) {
+    max-width: calc(100vw - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+  main:has(#install-help:not([hidden])) #practice-tip,
+  main:has(#install-help:not([hidden])) #side {
+    bottom: max(calc(175px + env(safe-area-inset-bottom, 0px)), 26vh);
+  }
+}
+
+html[data-theme="night"] { background: #10182b; color-scheme: dark; }
+[data-theme="night"] main {
+  background:
+    radial-gradient(ellipse at 44% 39%, #203052, transparent 72%),
+    linear-gradient(153deg, #172138, #10182b 76%);
+}
+[data-theme="night"] #orb::before {
+  background: radial-gradient(closest-side, #6e9fe134 25%, transparent 90%);
+}
+[data-theme="night"] .surface {
+  background: radial-gradient(ellipse at 34% 20%, #859fc5, #486894 56%, #364b76 87%);
+}
+[data-theme="night"] .surface::after,
+[data-theme="night"] #hold-ring,
+[data-theme="night"] .practices button::before,
+[data-theme="night"] .mode-list button::before {
+  filter: var(--practice-color, hue-rotate(0deg) saturate(1) brightness(1)) brightness(.61) saturate(.83);
+}
+[data-theme="night"] h1 {
+  color: #c1d6f6;
+  background-image: linear-gradient(101deg, #abcaf0, #c1d6f6 47%, #bdb9f0);
+}
+@supports (background-clip: text) {
+  [data-theme="night"] h1 { color: transparent; }
+}
+[data-theme="night"] #practice-title,
+[data-theme="night"] #countdown,
+[data-theme="night"] #side,
+[data-theme="night"] #practice-tip { color: #e0e9fc; text-shadow: 0 1px 6px #0c142a; }
+[data-theme="night"] .practices button,
+[data-theme="night"] #menu-toggle,
+[data-theme="night"] #menu-close { color: #bacbe8; }
+[data-theme="night"] #mode-menu,
+[data-theme="night"] #install-offer {
+  color: #e0e8fa;
+  background: #1d2941;
+  border-color: #3c4b67;
+  box-shadow: 0 10px 36px #080e2066;
+}
+[data-theme="night"] #mode-menu::backdrop { background: #090f20a8; }
+[data-theme="night"] .mode-list small { color: #b6c8e6; }
+[data-theme="night"] .mode-list button[aria-pressed="true"] { background: #2b3d5d; }
+[data-theme="night"] .bottom-controls button {
+  color: #cbd9f3;
+  border-color: #394a68;
+  background: #1e2b44;
+  box-shadow: none;
+}
+[data-theme="night"] .bottom-controls button:active { background: #304461; }
+[data-theme="night"] :is(button, #menu-toggle):focus-visible { outline-color: #aabfee; }
