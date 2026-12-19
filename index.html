@@ -13,19 +13,21 @@
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
   <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
-  <link rel="preload" as="image" href="./orb.webp?v=10">
-  <link rel="stylesheet" href="./style.css?v=10">
+  <link rel="preload" as="image" href="./orb.webp?v=11">
+  <link rel="stylesheet" href="./style.css?v=11">
   <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
-  <script defer src="./app.js?v=10"></script>
+  <script defer src="./app.js?v=11"></script>
 </head>
 <body>
   <main aria-label="ДЫШИ">
     <div id="orb" aria-hidden="true"><div class="surface"></div></div>
     <h1 id="greeting">ДЫШИ</h1>
+    <p id="practice-title" aria-hidden="true"></p>
     <nav class="practices" aria-label="Дыхательные практики">
+      <button type="button" data-practice="usual" aria-label="Дыши" aria-pressed="true"></button>
       <button type="button" data-practice="box" aria-label="Коробочное дыхание" aria-pressed="false"></button>
       <button type="button" data-practice="sigh" aria-label="Физиологический вздох" aria-pressed="false"></button>
-      <button type="button" data-practice="478" aria-label="Дыхание 4–7–8" aria-pressed="false"></button>
+      <button type="button" data-practice="478" aria-label="4–7–8" aria-pressed="false"></button>
       <button type="button" data-practice="alternate" aria-label="Попеременное дыхание" aria-pressed="false"></button>
     </nav>
     <p id="side" role="status" aria-live="polite" aria-atomic="true"></p>

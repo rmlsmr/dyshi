@@ -25,6 +25,9 @@
   const rate = 24000;
   const orb = document.getElementById('orb');
   const sound = document.getElementById('sound');
+  const greeting = document.getElementById('greeting');
+  const practiceTitle = document.getElementById('practice-title');
+  let titleAnimation;
   const side = document.getElementById('side');
   const choices = [...(document.querySelectorAll?.('[data-practice]') || [])];
   const probeData = new Float32Array(512);
@@ -36,7 +39,7 @@
   if (checking) {
     window.addEventListener('beforeinstallprompt', () => check('beforeinstallprompt'));
     window.addEventListener('appinstalled', () => check('appinstalled'));
-    const title = document.querySelector('h1');
+    const title = greeting;
     title.addEventListener('animationstart', e => { if (e.target===title && e.animationName==='dissolve') check('fade begins'); });
     title.addEventListener('animationend', e => {
       if (e.target===title) check('fade ends');
@@ -96,8 +99,27 @@
     return buffer;
   }
 
-  function selectPractice(name, event) {
-    const next = practice.name === name ? 'usual' : name;
+  function showPracticeTitle(label) {
+    greeting.hidden = true;
+    titleAnimation?.cancel();
+    practiceTitle.textContent = label;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const clear = {filter:'blur(0px)', transform:'scale(1)'};
+    const soft = reduced ? clear : {filter:'blur(5px)', transform:'scale(1.035)'};
+    titleAnimation = practiceTitle.animate([
+      {...clear, opacity:0, easing:'ease-out'},
+      {...clear, opacity:1, offset:.15},
+      {...clear, opacity:1, offset:.56, easing:'ease-in-out'},
+      {...soft, opacity:0}
+    ], {duration:2400, fill:'both'});
+  }
+
+  function selectPractice(choice, event) {
+    const next = choice.dataset.practice;
+    if (practice.name === next) {
+      enable(event);
+      return;
+    }
     const wasPlaying = playing;
     detach();
     practice = practices[next];
@@ -106,6 +128,7 @@
     for (const choice of choices) {
       choice.setAttribute('aria-pressed', String(choice.dataset.practice === next));
     }
+    showPracticeTitle(choice.getAttribute('aria-label'));
     render(last);
     enable(event);
     if (track && wasPlaying) setPlaying(true);
@@ -304,7 +327,7 @@
   }
   sound.addEventListener('click', toggleSound);
   for (const choice of choices) {
-    choice.addEventListener('click', event => selectPractice(choice.dataset.practice, event));
+    choice.addEventListener('click', event => selectPractice(choice, event));
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
   window.addEventListener('pagehide', () => visibility(true));
@@ -321,7 +344,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v10 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v10') + ' audio=' + cachedBreath?.status);
+        check('v11 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v11') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);
