@@ -321,7 +321,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v9 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v9') + ' audio=' + cachedBreath?.status);
+        check('v10 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v10') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);
