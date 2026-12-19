@@ -13,14 +13,17 @@
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
   <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
-  <link rel="preload" as="image" href="./orb.webp?v=12">
-  <link rel="stylesheet" href="./style.css?v=12">
+  <link rel="preload" as="image" href="./orb.webp?v=13">
+  <link rel="stylesheet" href="./style.css?v=13">
   <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
-  <script defer src="./app.js?v=12"></script>
+  <script defer src="./app.js?v=13"></script>
 </head>
 <body>
   <main aria-label="ДЫШИ">
-    <div id="orb" aria-hidden="true"><div class="surface"></div></div>
+    <div id="orb" aria-hidden="true">
+      <div class="surface"></div>
+      <div id="hold-ring"></div>
+    </div>
     <h1 id="greeting">ДЫШИ</h1>
     <p id="practice-title" aria-hidden="true"></p>
     <nav class="practices" aria-label="Дыхательные практики">

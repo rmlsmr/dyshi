@@ -4,7 +4,7 @@
   --deep-blue: hue-rotate(9deg) saturate(.82) brightness(.965);
   --periwinkle: hue-rotate(32deg) saturate(.66) brightness(1.02);
   --violet: hue-rotate(53deg) saturate(.62) brightness(1.025);
-  --orb-image: url("./orb.webp?v=12");
+  --orb-image: url("./orb.webp?v=13");
   background: #eaf4ff;
   --size: min(84vw, 67vh, 720px);
   --lift: min(1vh, 10px);
@@ -65,6 +65,19 @@ main {
   position: absolute;
   inset: -.065%;
   background: var(--orb-image) center/contain no-repeat;
+}
+#hold-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 2.5px #629bd3,
+    inset 0 0 6px #d7f0ffe6,
+    0 0 7px #7bbaf270;
+}
+.surface::after, #hold-ring {
   filter: var(--practice-color, hue-rotate(0deg) saturate(1) brightness(1));
   transition: filter .65s ease-in-out;
 }
@@ -189,7 +202,7 @@ main:has([data-practice="alternate"][aria-pressed="true"]) { --practice-color: v
 @media (prefers-reduced-motion: reduce) {
   .practices button::before { animation: none; transition: none; }
   .practices button:active::before { transform: none; box-shadow: 0 0 0 2px currentColor; }
-  .surface::after { transition: none; }
+  .surface::after, #hold-ring { transition: none; }
 }
 .practices [aria-pressed="true"]::before {
   opacity: .95;

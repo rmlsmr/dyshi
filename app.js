@@ -24,6 +24,7 @@
   let practice = practices.usual;
   const rate = 24000;
   const orb = document.getElementById('orb');
+  const holdRing = document.getElementById('hold-ring');
   const sound = document.getElementById('sound');
   const greeting = document.getElementById('greeting');
   const practiceTitle = document.getElementById('practice-title');
@@ -173,6 +174,12 @@
     const {phase, part} = phaseAt(time);
     const size = phase.from + (phase.to - phase.from) * ease(part);
     orb.style.transform = 'scale(' + (.42 + .58 * size).toFixed(6) + ')';
+    // Fade from the same phase clock as the sphere and the silent audio hold.
+    // Ease in briefly at the phase boundary so the rim never flashes.
+    const glow = phase.kind === 'hold'
+      ? .86 * ease(Math.min(1, part * phase.duration / .22)) * (1 - part) ** 1.35
+      : 0;
+    holdRing.style.opacity = glow.toFixed(3);
     if (side && side.textContent !== phase.cue) side.textContent = phase.cue;
   }
   function draw() {
@@ -283,6 +290,7 @@
       offset = Math.max(last, elapsed(now));
       hidden = true;
       cancelAnimationFrame(frame);
+      holdRing.style.opacity = "0";
       detach();
       context?.suspend().catch(() => {});
     } else {
@@ -388,7 +396,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v12 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v12') + ' audio=' + cachedBreath?.status);
+        check('v13 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v13') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);
