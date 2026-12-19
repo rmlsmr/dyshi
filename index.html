@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f0f7ff">
+  <meta name="description" content="Дыхание в ритме шара. Пять секунд на вдох и пять на выдох.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Дыши">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Дыши</title>
+  <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
+  <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
+  <link rel="preload" as="image" href="./orb.webp?v=8">
+  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
+  <script defer src="./app.js?v=8"></script>
+</head>
+<body>
+  <main aria-label="ДЫШИ">
+    <div id="orb" aria-hidden="true"><div class="surface"></div></div>
+    <h1 id="greeting">ДЫШИ</h1>
+    <button id="sound" type="button">Включить звук</button>
+  </main>
+</body>
+</html>
