@@ -60,7 +60,7 @@ main {
   content: "";
   position: absolute;
   inset: -.065%;
-  background: url("./orb.webp?v=8") center/contain no-repeat;
+  background: url("./orb.webp?v=9") center/contain no-repeat;
 }
 h1 {
   z-index: 1;
@@ -118,4 +118,60 @@ h1 {
 #sound:active { transform: scale(.97); }
 @media (max-height: 420px) {
   #sound { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+}
+
+.practices {
+  position: fixed;
+  z-index: 3;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+}
+.practices button {
+  --tint: #369caa;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: #2e647c;
+  cursor: pointer;
+}
+.practices button::before {
+  content: "";
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 30% 20%, #ffffffd9, transparent 64%),
+    radial-gradient(ellipse at 43% 37%, #ffffff43, var(--tint) 76%);
+  box-shadow: 0 2px 6px #416c9329;
+}
+.practices [data-practice="sigh"] { --tint: #408e91; }
+.practices [data-practice="478"] { --tint: #8b79ae; }
+.practices [data-practice="alternate"] { --tint: #6fbaa6; }
+.practices [aria-pressed="true"]::before {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+.practices button:focus-visible {
+  outline: 2px solid #4c76a3;
+  outline-offset: -3px;
+}
+#side {
+  position: fixed;
+  z-index: 2;
+  bottom: max(calc(72px + env(safe-area-inset-bottom, 0px)), 12vh);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  color: #36567c;
+  font: 450 .875rem/1.25 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
 }

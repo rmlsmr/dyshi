@@ -2,10 +2,31 @@
 
 (() => {
   const half = 5;
-  const cycle = 2 * half;
+  const masterSeconds = 2 * half;
+  const phasesByPractice = {
+    usual: [['in',5,1], ['out',5,0]],
+    box: [['in',4,1], ['hold',4,1], ['out',4,0], ['hold',4,0]],
+    sigh: [['in',3,.79], ['topup',1,1], ['out',6,0]],
+    '478': [['in',4,1], ['hold',7,1], ['out',8,0]],
+    alternate: [['in',4,1,'Вдох слева'], ['out',4,0,'Выдох справа'],
+      ['in',4,1,'Вдох справа'], ['out',4,0,'Выдох слева']]
+  };
+  const practices = Object.fromEntries(Object.entries(phasesByPractice).map(([name, entries]) => {
+    let seconds = 0, from = 0;
+    const phases = entries.map(([kind, duration, to, cue]) => {
+      const phase = {kind, duration, from, to, cue: cue || '', start: seconds};
+      seconds += duration;
+      from = to;
+      return phase;
+    });
+    return [name, {name, phases, seconds}];
+  }));
+  let practice = practices.usual;
   const rate = 24000;
   const orb = document.getElementById('orb');
   const sound = document.getElementById('sound');
+  const side = document.getElementById('side');
+  const choices = [...(document.querySelectorAll?.('[data-practice]') || [])];
   const probeData = new Float32Array(512);
   let probe;
   let muted = false, playing = false;
@@ -25,15 +46,70 @@
   const wallTime = () => performance.now() / 1000;
   let baseline = wallTime(), offset = 0;
   let hidden = document.hidden;
-  let frame, context, pcm, track, fader, buffer;
+  let frame, context, pcm, track, fader;
+  const buffers = new Map();
   let audioZero = 0, last = 0;
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
 
   // The third harmonic eases reversals while keeping the middle of
   // each traverse almost uniform. No dwell or acceleration jumps.
-  function progress(time) {
-    const a = 2 * Math.PI * ((time % cycle) / cycle);
+  function ease(part) {
+    const a = Math.PI * part;
     return .5 - .5 * (.965 * Math.cos(a) + .035 * Math.cos(3 * a));
+  }
+
+  function phaseAt(time) {
+    const position = time % practice.seconds;
+    const phase = practice.phases.find(p => position < p.start + p.duration);
+    return {phase, part: (position - phase.start) / phase.duration};
+  }
+
+  // Resample the original inhale/exhale separately. Zero-filled holds share
+  // the exact same boundaries as motion, even when playback joins mid-cycle.
+  function practiceBuffer() {
+    if (buffers.has(practice.name)) return buffers.get(practice.name);
+    const buffer = context.createBuffer(1, practice.seconds * rate, rate);
+    const target = buffer.getChannelData(0);
+    if (practice === practices.usual) {
+      target.set(pcm);
+    } else {
+      for (const phase of practice.phases) {
+        if (phase.kind === 'hold') continue;
+        const count = phase.duration * rate;
+        const start = phase.start * rate;
+        const sourceStart = phase.kind === 'out' ? half * rate : 0;
+        const sourceLength = half * rate;
+        const level = phase.kind === 'topup' ? .65 : 1;
+        const fadeSamples = .025 * rate;
+        for (let i = 0; i < count; i++) {
+          const index = (sourceLength - 1) * i / (count - 1);
+          const first = Math.floor(index);
+          const part = index - first;
+          const a = pcm[sourceStart + first];
+          const b = pcm[sourceStart + Math.min(first + 1, sourceLength - 1)];
+          const edge = Math.min(1, i / fadeSamples, (count - 1 - i) / fadeSamples);
+          target[start + i] = (a + (b - a) * part) * level * edge;
+        }
+      }
+    }
+    buffers.set(practice.name, buffer);
+    return buffer;
+  }
+
+  function selectPractice(name, event) {
+    const next = practice.name === name ? 'usual' : name;
+    const wasPlaying = playing;
+    detach();
+    practice = practices[next];
+    offset = last = 0;
+    baseline = wallTime();
+    for (const choice of choices) {
+      choice.setAttribute('aria-pressed', String(choice.dataset.practice === next));
+    }
+    render(last);
+    enable(event);
+    if (track && wasPlaying) setPlaying(true);
+    check('practice=' + next);
   }
 
   // getOutputTimestamp ties each frame to what is reaching the speakers.
@@ -70,19 +146,23 @@
       check('audio signal confirmed');
     }
   }
+  function render(time) {
+    const {phase, part} = phaseAt(time);
+    const size = phase.from + (phase.to - phase.from) * ease(part);
+    orb.style.transform = 'scale(' + (.42 + .58 * size).toFixed(6) + ')';
+    if (side && side.textContent !== phase.cue) side.textContent = phase.cue;
+  }
   function draw() {
     last = Math.max(last, elapsed(wallTime()));
-    orb.style.transform = 'scale(' + (.42 + .58 * progress(last)).toFixed(6) + ')';
+    render(last);
     confirmSound();
     if (!hidden) frame = requestAnimationFrame(draw);
   }
 
   function join() {
     if (muted || hidden || !context || context.state !== 'running' || track || !pcm) return;
-    if (!buffer) {
-      buffer = context.createBuffer(1, pcm.length, rate);
-      buffer.getChannelData(0).set(pcm);
-    }
+    const buffer = practiceBuffer();
+    const cycle = practice.seconds;
     const now = wallTime();
     const phase = Math.max(last, elapsed(now));
     const at = context.currentTime + .028;
@@ -140,6 +220,7 @@
     if (event && !pcm) prepareAudio();
     try {
       if (!context || context.state === 'closed') {
+        buffers.clear();
         context = new AudioEngine({latencyHint:'interactive'});
         context.onstatechange = changed;
       }
@@ -198,12 +279,12 @@
       const response = await fetch('./breath.wav', {credentials:'include'});
       if (!response.ok) throw Error('HTTP ' + response.status);
       const wav = new DataView(await response.arrayBuffer());
-      if (wav.byteLength !== 44 + 2 * rate * cycle ||
+      if (wav.byteLength !== 44 + 2 * rate * masterSeconds ||
           wav.getUint32(0) !== 0x52494646 || wav.getUint32(8) !== 0x57415645 ||
           wav.getUint16(20,true) !== 1 || wav.getUint16(22,true) !== 1 ||
           wav.getUint32(24,true) !== rate || wav.getUint16(34,true) !== 16 ||
           wav.getUint32(36) !== 0x64617461) throw Error('Invalid breath master');
-      const samples = new Float32Array(rate * cycle);
+      const samples = new Float32Array(rate * masterSeconds);
       for (let i = 0; i < samples.length; ++i) samples[i] = wav.getInt16(44+i*2,true)/32768;
       pcm = samples;
       check('PCM ready, ' + samples.length + ' samples');
@@ -218,10 +299,13 @@
   draw();
   for (const type of ['pointerdown','pointerup','touchend','click','keydown']) {
     window.addEventListener(type, event => {
-      if (!event.target?.closest?.('#sound')) enable(event);
+      if (!event.target?.closest?.('#sound, [data-practice]')) enable(event);
     }, {passive:true, capture:true});
   }
   sound.addEventListener('click', toggleSound);
+  for (const choice of choices) {
+    choice.addEventListener('click', event => selectPractice(choice.dataset.practice, event));
+  }
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
   window.addEventListener('pagehide', () => visibility(true));
   window.addEventListener('pageshow', () => visibility(document.hidden));
@@ -237,7 +321,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v8 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v8') + ' audio=' + cachedBreath?.status);
+        check('v9 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v9') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);
