@@ -13,10 +13,10 @@
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
   <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
-  <link rel="preload" as="image" href="./orb.webp?v=13">
-  <link rel="stylesheet" href="./style.css?v=13">
+  <link rel="preload" as="image" href="./orb.webp?v=14">
+  <link rel="stylesheet" href="./style.css?v=14">
   <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
-  <script defer src="./app.js?v=13"></script>
+  <script defer src="./app.js?v=14"></script>
 </head>
 <body>
   <main aria-label="ДЫШИ">
@@ -26,7 +26,9 @@
     </div>
     <h1 id="greeting">ДЫШИ</h1>
     <p id="practice-title" aria-hidden="true"></p>
-    <nav class="practices" aria-label="Дыхательные практики">
+    <p id="countdown" role="timer" aria-live="off" hidden></p>
+    <button id="menu-toggle" type="button" aria-label="Практики и программы" aria-haspopup="dialog" aria-controls="mode-menu" aria-expanded="false"><span aria-hidden="true"></span></button>
+    <nav class="practices" aria-label="Быстрый выбор практик и программ">
       <button type="button" data-practice="usual" aria-label="Дыши" aria-pressed="true"></button>
       <button type="button" data-practice="box" aria-label="Коробочное дыхание" aria-pressed="false"></button>
       <button type="button" data-practice="sigh" aria-label="Физиологический вздох" aria-pressed="false"></button>
@@ -35,6 +37,24 @@
     </nav>
     <p id="side" role="status" aria-live="polite" aria-atomic="true"></p>
     <button id="sound" type="button">Включить звук</button>
+    <dialog id="mode-menu" aria-labelledby="menu-heading">
+      <div class="menu-heading"><h2 id="menu-heading">Практики</h2><button id="menu-close" type="button" aria-label="Закрыть меню" autofocus>×</button></div>
+      <ul class="mode-list">
+        <li><button type="button" data-practice="usual" aria-label="Дыши" aria-pressed="true"><span>Дыши</span></button></li>
+        <li><button type="button" data-practice="box" aria-label="Коробочное дыхание" aria-pressed="false"><span>Коробочное дыхание</span></button></li>
+        <li><button type="button" data-practice="sigh" aria-label="Физиологический вздох" aria-pressed="false"><span>Физиологический вздох</span></button></li>
+        <li><button type="button" data-practice="478" aria-label="4–7–8" aria-pressed="false"><span>4–7–8</span></button></li>
+        <li><button type="button" data-practice="alternate" aria-label="Попеременное дыхание" aria-pressed="false"><span>Попеременное дыхание</span></button></li>
+      </ul>
+      <h2>Программы</h2>
+      <ul class="mode-list">
+        <li><button type="button" data-practice="minute" aria-label="Минута паузы" aria-pressed="false"><span>Минута паузы</span><small>1:00</small></button></li>
+        <li><button type="button" data-practice="switch" aria-label="Переключение" aria-pressed="false"><span>Переключение</span><small>2:00</small></button></li>
+        <li><button type="button" data-practice="long" aria-label="Длинный выдох" aria-pressed="false"><span>Длинный выдох</span><small>3:00</small></button></li>
+        <li><button type="button" data-practice="square" aria-label="Квадрат" aria-pressed="false"><span>Квадрат</span><small>4:00</small></button></li>
+        <li><button type="button" data-practice="smooth" aria-label="Плавный выдох" aria-pressed="false"><span>Плавный выдох</span><small>5:00</small></button></li>
+      </ul>
+    </dialog>
   </main>
 </body>
 </html>

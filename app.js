@@ -11,7 +11,16 @@
     alternate: [['in',4,1,'Вдох слева'], ['out',4,0,'Выдох справа'],
       ['in',4,1,'Вдох справа'], ['out',4,0,'Выдох слева']]
   };
-  const practices = Object.fromEntries(Object.entries(phasesByPractice).map(([name, entries]) => {
+  const longExhale = [['in',4,1], ['out',6,0]];
+  const repeat = (cycle, count) => Array.from({length:count}, () => cycle).flat();
+  const programs = {
+    minute: repeat(phasesByPractice.usual, 6),
+    switch: [...repeat(phasesByPractice.usual, 6), ...repeat(phasesByPractice.sigh, 3), ...repeat(phasesByPractice.usual, 3)],
+    long: repeat(longExhale, 18),
+    square: repeat(phasesByPractice.box, 15),
+    smooth: [...repeat(phasesByPractice.usual, 6), ...repeat(longExhale, 18), ...repeat(phasesByPractice.usual, 6)]
+  };
+  const practices = Object.fromEntries(Object.entries({...phasesByPractice, ...programs}).map(([name, entries]) => {
     let seconds = 0, from = 0;
     const phases = entries.map(([kind, duration, to, cue]) => {
       const phase = {kind, duration, from, to, cue: cue || '', start: seconds};
@@ -19,9 +28,10 @@
       from = to;
       return phase;
     });
-    return [name, {name, phases, seconds}];
+    return [name, {name, phases, seconds, finite:Object.hasOwn(programs, name)}];
   }));
   let practice = practices.usual;
+  let finished = false;
   const rate = 24000;
   const orb = document.getElementById('orb');
   const holdRing = document.getElementById('hold-ring');
@@ -30,7 +40,64 @@
   const practiceTitle = document.getElementById('practice-title');
   let titleAnimation;
   const side = document.getElementById('side');
-  const choices = [...(document.querySelectorAll?.('[data-practice]') || [])];
+  const countdown = document.getElementById('countdown');
+  const quick = document.querySelector('.practices');
+  const menu = document.getElementById('mode-menu');
+  const menuToggle = document.getElementById('menu-toggle');
+  const menuClose = document.getElementById('menu-close');
+  let choices = [...quick.children];
+  const menuChoices = [...menu.querySelectorAll('[data-practice]')];
+  const defaults = choices.map(choice => choice.dataset.practice);
+  const historyKey = 'dyshi-recent-v1';
+  let recent = [];
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(historyKey));
+    if (Array.isArray(saved)) recent = [...new Set(saved.filter(name => Object.hasOwn(practices, name)))].slice(0,7);
+  } catch {
+    // The app still works when storage is disabled.
+  }
+
+  function updateChoices() {
+    const visible = [...new Set([...recent, ...defaults])].slice(0,7);
+    const existing = new Map(choices.map(choice => [choice.dataset.practice, choice]));
+    // Keep the relative order of visible items as the most-recent list changes.
+    const order = [...existing.keys()].filter(name => visible.includes(name));
+    for (const name of visible) if (!existing.has(name)) order.push(name);
+    const next = order.map(name => {
+      if (existing.has(name)) return existing.get(name);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.practice = name;
+      const row = menuChoices.find(choice => choice.dataset.practice === name);
+      button.setAttribute('aria-label', row.getAttribute('aria-label'));
+      return button;
+    });
+    if (next.length !== choices.length || next.some((choice, i) => choice !== choices[i])) {
+      const focus = document.activeElement;
+      quick.replaceChildren(...next);
+      if (next.includes(focus)) focus.focus({preventScroll:true});
+    }
+    choices = next;
+    for (const choice of [...choices, ...menuChoices]) {
+      choice.setAttribute('aria-pressed', String(choice.dataset.practice === practice.name));
+    }
+  }
+
+  function record(name) {
+    recent = [name, ...recent.filter(item => item !== name)].slice(0,7);
+    try { window.localStorage.setItem(historyKey, JSON.stringify(recent)); } catch {}
+    updateChoices();
+  }
+
+  function showMenu() {
+    if (!menu.open) menu.showModal();
+    menuToggle.setAttribute('aria-expanded', 'true');
+  }
+
+  function hideMenu() {
+    if (menu.open) menu.close();
+  }
+
   const probeData = new Float32Array(512);
   let probe;
   let muted = false, playing = false;
@@ -52,6 +119,7 @@
   let hidden = document.hidden;
   let frame, context, pcm, track, fader;
   const buffers = new Map();
+  const phaseSamples = new Map();
   let audioZero = 0, last = 0;
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
 
@@ -72,32 +140,41 @@
   // the exact same boundaries as motion, even when playback joins mid-cycle.
   function practiceBuffer() {
     if (buffers.has(practice.name)) return buffers.get(practice.name);
-    const buffer = context.createBuffer(1, practice.seconds * rate, rate);
+    // A brief silent tail keeps the final rendered frame aligned with the
+    // output clock even when Web Audio finishes scheduling ahead of output.
+    const buffer = context.createBuffer(1, (practice.seconds + (practice.finite ? 1 : 0)) * rate, rate);
     const target = buffer.getChannelData(0);
     if (practice === practices.usual) {
       target.set(pcm);
     } else {
       for (const phase of practice.phases) {
-        if (phase.kind === 'hold') continue;
-        const count = phase.duration * rate;
-        const start = phase.start * rate;
-        const sourceStart = phase.kind === 'out' ? half * rate : 0;
-        const sourceLength = half * rate;
-        const level = phase.kind === 'topup' ? .65 : 1;
-        const fadeSamples = .025 * rate;
-        for (let i = 0; i < count; i++) {
-          const index = (sourceLength - 1) * i / (count - 1);
-          const first = Math.floor(index);
-          const part = index - first;
-          const a = pcm[sourceStart + first];
-          const b = pcm[sourceStart + Math.min(first + 1, sourceLength - 1)];
-          const edge = Math.min(1, i / fadeSamples, (count - 1 - i) / fadeSamples);
-          target[start + i] = (a + (b - a) * part) * level * edge;
-        }
+        if (phase.kind !== 'hold') target.set(samplesForPhase(phase), phase.start * rate);
       }
     }
-    buffers.set(practice.name, buffer);
+    if (!practice.finite) buffers.set(practice.name, buffer);
     return buffer;
+  }
+
+  function samplesForPhase({kind, duration}) {
+    const key = kind + ':' + duration;
+    if (phaseSamples.has(key)) return phaseSamples.get(key);
+    const count = duration * rate;
+    const samples = new Float32Array(count);
+    const sourceStart = kind === 'out' ? half * rate : 0;
+    const sourceLength = half * rate;
+    const level = kind === 'topup' ? .65 : 1;
+    const fadeSamples = .025 * rate;
+    for (let i = 0; i < count; i++) {
+      const index = (sourceLength - 1) * i / (count - 1);
+      const first = Math.floor(index);
+      const part = index - first;
+      const a = pcm[sourceStart + first];
+      const b = pcm[sourceStart + Math.min(first + 1, sourceLength - 1)];
+      const edge = Math.min(1, i / fadeSamples, (count - 1 - i) / fadeSamples);
+      samples[i] = (a + (b - a) * part) * level * edge;
+    }
+    phaseSamples.set(key, samples);
+    return samples;
   }
 
   function showPracticeTitle(label) {
@@ -117,20 +194,24 @@
 
   function selectPractice(choice, event) {
     const next = choice.dataset.practice;
-    if (practice.name === next) {
+    if (practice.name === next && !finished) {
+      record(next);
       enable(event);
       return;
     }
+    const restartFrame = finished;
     const wasPlaying = playing;
     detach();
     practice = practices[next];
+    finished = false;
+    countdown.hidden = true;
+    countdown.textContent = "";
     offset = last = 0;
     baseline = wallTime();
-    for (const choice of choices) {
-      choice.setAttribute('aria-pressed', String(choice.dataset.practice === next));
-    }
+    record(next);
     showPracticeTitle(choice.getAttribute('aria-label'));
     render(last);
+    if (restartFrame && !hidden) frame = requestAnimationFrame(draw);
     enable(event);
     if (track && wasPlaying) setPlaying(true);
     check('practice=' + next);
@@ -170,7 +251,28 @@
       check('audio signal confirmed');
     }
   }
+  function finishProgram() {
+    finished = true;
+    orb.style.transform = 'scale(0.420000)';
+    holdRing.style.opacity = '0';
+    countdown.hidden = true;
+    countdown.textContent = '';
+    detach();
+    check('program complete=' + practice.name);
+  }
+
   function render(time) {
+    if (finished) return;
+    if (practice.finite && time >= practice.seconds) {
+      finishProgram();
+      return;
+    }
+    if (practice.finite) {
+      const seconds = Math.ceil(practice.seconds - time);
+      const remaining = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
+      if (countdown.textContent !== remaining) countdown.textContent = remaining;
+      countdown.hidden = time < 2.4 || titleAnimation?.playState === 'running';
+    }
     const {phase, part} = phaseAt(time);
     const size = phase.from + (phase.to - phase.from) * ease(part);
     orb.style.transform = 'scale(' + (.42 + .58 * size).toFixed(6) + ')';
@@ -186,11 +288,11 @@
     last = Math.max(last, elapsed(wallTime()));
     render(last);
     confirmSound();
-    if (!hidden) frame = requestAnimationFrame(draw);
+    if (!hidden && !finished) frame = requestAnimationFrame(draw);
   }
 
   function join() {
-    if (muted || hidden || !context || context.state !== 'running' || track || !pcm) return;
+    if (finished || muted || hidden || !context || context.state !== 'running' || track || !pcm) return;
     const buffer = practiceBuffer();
     const cycle = practice.seconds;
     const now = wallTime();
@@ -199,7 +301,7 @@
     audioZero = speakerTime(now) - phase;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.loop = true;
+    source.loop = !practice.finite;
     source.loopEnd = cycle;
     fader = context.createGain();
     fader.gain.setValueAtTime(0, at);
@@ -209,7 +311,8 @@
     probe.fftSize = probeData.length;
     fader.connect(probe);
     probe.connect(context.destination);
-    source.start(at, (at - audioZero) % cycle);
+    const playbackOffset = at - audioZero;
+    source.start(at, practice.finite ? playbackOffset : playbackOffset % cycle);
     track = source;
     source.onended = () => {
       if (track !== source) return;
@@ -221,7 +324,7 @@
       track = fader = probe = null;
       setPlaying(false);
     };
-    check('audio=' + context.state + ' loop=' + cycle + 's offset=' + ((at - audioZero) % cycle).toFixed(3) + 's');
+    check('audio=' + context.state + (practice.finite ? ' program=' : ' loop=') + cycle + 's offset=' + (practice.finite ? playbackOffset : playbackOffset % cycle).toFixed(3) + 's');
   }
 
   function detach() {
@@ -245,7 +348,7 @@
     }
   }
   function enable(event) {
-    if (muted || hidden || !AudioEngine || (track && context.state === 'running')) return;
+    if (finished || muted || hidden || !AudioEngine || (track && context.state === 'running')) return;
     if (event?.type==='keydown' && event.key!=='Enter' && event.key!==' ') return;
     if (event && !pcm) prepareAudio();
     try {
@@ -337,7 +440,7 @@
 
   window.addEventListener('touchstart', event => {
     swipe = undefined;
-    if (event.touches.length !== 1 || overControl(event.target) || isZoomed()) return;
+    if (menu.open || event.touches.length !== 1 || overControl(event.target) || isZoomed()) return;
     const {identifier, clientX:x, clientY:y} = event.touches[0];
     if (x <= edge || x >= window.innerWidth - edge ||
         y <= edge || y >= window.innerHeight - edge) return;
@@ -371,16 +474,37 @@
     if (next) selectPractice(next, event);
   }, swipeListener);
 
+  updateChoices();
   draw();
   for (const type of ['pointerdown','pointerup','touchend','click','keydown']) {
     window.addEventListener(type, event => {
-      if (!event.target?.closest?.('#sound, [data-practice]')) enable(event);
+      if (!event.target?.closest?.('#sound, [data-practice], #menu-toggle, dialog')) enable(event);
     }, {passive:true, capture:true});
   }
   sound.addEventListener('click', toggleSound);
-  for (const choice of choices) {
-    choice.addEventListener('click', event => selectPractice(choice, event));
-  }
+  quick.addEventListener('click', event => {
+    const choice = event.target.closest('[data-practice]');
+    if (choice) selectPractice(choice, event);
+  });
+  menuToggle.addEventListener('click', showMenu);
+  menuClose.addEventListener('click', hideMenu);
+  menu.addEventListener('click', event => {
+    if (event.target === menu) {
+      const rect = menu.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) hideMenu();
+      return;
+    }
+    const choice = event.target.closest('[data-practice]');
+    if (choice) {
+      hideMenu();
+      selectPractice(choice, event);
+    }
+  });
+  menu.addEventListener('close', () => {
+    menuToggle.setAttribute('aria-expanded', 'false');
+    menuToggle.focus({preventScroll:true});
+  });
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
   window.addEventListener('pagehide', () => visibility(true));
   window.addEventListener('pageshow', () => visibility(document.hidden));
@@ -396,7 +520,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v13 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v13') + ' audio=' + cachedBreath?.status);
+        check('v14 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v14') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);
