@@ -4,7 +4,7 @@
   --deep-blue: hue-rotate(9deg) saturate(.82) brightness(.965);
   --periwinkle: hue-rotate(32deg) saturate(.66) brightness(1.02);
   --violet: hue-rotate(53deg) saturate(.62) brightness(1.025);
-  --orb-image: url("./orb.webp?v=11");
+  --orb-image: url("./orb.webp?v=12");
   background: #eaf4ff;
   --size: min(84vw, 67vh, 720px);
   --lift: min(1vh, 10px);
@@ -22,7 +22,6 @@ html, body {
   margin: 0;
   overflow: hidden;
   touch-action: manipulation;
-  overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;

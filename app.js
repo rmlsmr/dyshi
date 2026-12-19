@@ -319,6 +319,50 @@
     }
   }
 
+  // Observe a single finger without cancelling scrolling, zooming or navigation.
+  let swipe;
+  const edge = 24;
+  const minSwipe = 48;
+  const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+  const overControl = target => target?.closest?.('button, a, input, select, textarea, [role="button"], [contenteditable]');
+  const swipeListener = {passive:true, capture:true};
+
+  window.addEventListener('touchstart', event => {
+    swipe = undefined;
+    if (event.touches.length !== 1 || overControl(event.target) || isZoomed()) return;
+    const {identifier, clientX:x, clientY:y} = event.touches[0];
+    if (x <= edge || x >= window.innerWidth - edge ||
+        y <= edge || y >= window.innerHeight - edge) return;
+    swipe = {identifier, x, y};
+  }, swipeListener);
+  window.addEventListener('touchmove', event => {
+    if (!swipe) return;
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || touch.identifier !== swipe.identifier || isZoomed()) {
+      swipe = undefined;
+      return;
+    }
+    const dx = Math.abs(touch.clientX - swipe.x);
+    const dy = Math.abs(touch.clientY - swipe.y);
+    if (dy >= 16 && dy >= dx) swipe = undefined;
+  }, swipeListener);
+  window.addEventListener('touchcancel', () => { swipe = undefined; }, swipeListener);
+  window.addEventListener('touchend', event => {
+    const start = swipe;
+    swipe = undefined;
+    const touch = event.changedTouches[0];
+    if (!start || event.touches.length || event.changedTouches.length !== 1 ||
+        touch.identifier !== start.identifier || isZoomed()) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < minSwipe || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    // Touch events retain their original target. Also check the release point.
+    if (overControl(document.elementFromPoint(touch.clientX, touch.clientY))) return;
+    const current = choices.findIndex(choice => choice.dataset.practice === practice.name);
+    const next = choices[current + (dx < 0 ? 1 : -1)];
+    if (next) selectPractice(next, event);
+  }, swipeListener);
+
   draw();
   for (const type of ['pointerdown','pointerup','touchend','click','keydown']) {
     window.addEventListener(type, event => {
@@ -344,7 +388,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v11 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v11') + ' audio=' + cachedBreath?.status);
+        check('v12 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v12') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);
