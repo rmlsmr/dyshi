@@ -147,6 +147,53 @@
   let audioZero = 0, last = 0;
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
 
+  let engaged = false;
+  let screenLock, requestingLock = false, retryLock = false;
+
+  function releaseScreen() {
+    if (!screenLock) return;
+    const lock = screenLock;
+    screenLock = undefined;
+    lock.release().catch(() => {});
+  }
+
+  async function keepScreenOn() {
+    if (!engaged || hidden || finished || document.hidden || screenLock || !navigator.wakeLock) return;
+    if (requestingLock) {
+      retryLock = true;
+      return;
+    }
+    requestingLock = true;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!engaged || hidden || finished || document.hidden) {
+        await lock.release();
+        return;
+      }
+      if (lock.released) return;
+      screenLock = lock;
+      check('screen lock acquired');
+      lock.addEventListener('release', () => {
+        if (screenLock === lock) screenLock = undefined;
+        check('screen lock released');
+      }, {once:true});
+    } catch (error) {
+      check('screen lock unavailable: ' + error.name);
+    } finally {
+      requestingLock = false;
+      if (retryLock) {
+        retryLock = false;
+        keepScreenOn();
+      }
+    }
+  }
+
+  function engagePractice() {
+    if (finished) return;
+    engaged = true;
+    keepScreenOn();
+  }
+
   // The third harmonic eases reversals while keeping the middle of
   // each traverse almost uniform. No dwell or acceleration jumps.
   function ease(part) {
@@ -229,6 +276,7 @@
       return;
     }
     if (practice.name === next && !finished) {
+      engagePractice();
       record(next);
       enable(event);
       return;
@@ -238,6 +286,7 @@
     detach();
     practice = practices[next];
     finished = false;
+    engagePractice();
     hoffControls.hidden = next !== 'hoff';
     hoffRelease.hidden = true;
     countdown.hidden = true;
@@ -291,6 +340,8 @@
   }
   function finishProgram() {
     finished = true;
+    engaged = false;
+    releaseScreen();
     orb.style.transform = 'scale(0.420000)';
     holdRing.style.opacity = '0';
     if (practice.name === 'hoff') {
@@ -438,6 +489,7 @@
     if (value) {
       offset = Math.max(last, elapsed(now));
       hidden = true;
+      releaseScreen();
       cancelAnimationFrame(frame);
       holdRing.style.opacity = "0";
       detach();
@@ -450,6 +502,7 @@
       baseline = now;
       hidden = false;
       draw();
+      keepScreenOn();
       enable();
     }
   }
@@ -530,10 +583,16 @@
   draw();
   for (const type of ['pointerdown','pointerup','touchend','click','keydown']) {
     window.addEventListener(type, event => {
-      if (!event.target?.closest?.('.bottom-controls, #install-offer, #hoff-controls, [data-practice], #menu-toggle, dialog')) enable(event);
+      if (!event.target?.closest?.('.bottom-controls, #hoff-controls, [data-practice], #menu-toggle, dialog')) enable(event);
     }, {passive:true, capture:true});
   }
-  sound.addEventListener('click', toggleSound);
+  document.querySelector('main').addEventListener('click', event => {
+    if (!overControl(event.target)) engagePractice();
+  });
+  sound.addEventListener('click', event => {
+    engagePractice();
+    toggleSound(event);
+  });
   document.getElementById('hoff-cancel').addEventListener('click', () => hoffIntro.close());
   document.getElementById('hoff-start').addEventListener('click', event => {
     const choice = pendingHoff;
@@ -598,7 +657,7 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v16 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v16') + ' audio=' + cachedBreath?.status);
+        check('v17 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v17') + ' audio=' + cachedBreath?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);

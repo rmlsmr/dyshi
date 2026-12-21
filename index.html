@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="night">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f0f7ff">
+  <meta name="theme-color" content="#10182b">
   <script>
     try {
-      if (localStorage.getItem('dyshi-theme') === 'night') {
-        document.documentElement.dataset.theme = 'night';
-        document.querySelector('meta[name="theme-color"]').content = '#10182b';
+      if (localStorage.getItem('dyshi-theme') === 'day') {
+        document.documentElement.dataset.theme = 'day';
+        document.querySelector('meta[name="theme-color"]').content = '#f0f7ff';
       }
     } catch {}
   </script>
-  <style>html[data-theme="night"]{background:#10182b;color-scheme:dark}</style>
+  <style>html[data-theme="night"]{background:#10182b;color-scheme:dark}html[data-theme="day"]{background:#f0f7ff;color-scheme:light}</style>
   <meta name="description" content="Дыхание в ритме шара. Пять секунд на вдох и пять на выдох.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Дыши">
@@ -22,11 +22,12 @@
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
   <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
-  <link rel="preload" as="image" href="./orb.webp?v=16">
-  <link rel="stylesheet" href="./style.css?v=16">
+  <link rel="preload" as="image" href="./orb.webp?v=17">
+  <link rel="stylesheet" href="./style.css?v=17">
   <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
-  <script defer src="./controls.js?v=16"></script>
-  <script defer src="./app.js?v=16"></script>
+  <script id="telegram-sdk" async src="https://telegram.org/js/telegram-web-app.js?65" referrerpolicy="no-referrer"></script>
+  <script defer src="./controls.js?v=17"></script>
+  <script defer src="./app.js?v=17"></script>
 </head>
 <body>
   <main aria-label="ДЫШИ">
@@ -48,16 +49,19 @@
     <p id="side" role="status" aria-live="polite" aria-atomic="true"></p>
     <p id="practice-tip" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="bottom-controls">
-      <button id="theme-toggle" type="button" aria-label="Включить ночную тему" aria-pressed="false"><svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14A8 8 0 0 1 10 4a8.4 8.4 0 1 0 10 10Z"/></svg><svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
+      <button id="theme-toggle" type="button" aria-label="Включить дневную тему" aria-pressed="true"><svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14A8 8 0 0 1 10 4a8.4 8.4 0 1 0 10 10Z"/></svg><svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
       <button id="sound" type="button" aria-label="Включить звук" aria-pressed="false"><svg class="icon-muted" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m16 10 5 5m0-5-5 5"/></svg><svg class="icon-audible" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></button>
     </div>
-    <section id="install-offer" aria-label="Установка приложения" hidden>
-      <button id="install-action" type="button" aria-describedby="install-help">Установить «Дыши»</button>
-      <button id="install-dismiss" type="button" aria-label="Закрыть предложение установки">×</button>
-      <p id="install-help" role="status" hidden></p>
-    </section>
-    <dialog id="mode-menu" aria-labelledby="menu-heading">
-      <div class="menu-heading"><h2 id="menu-heading">Практики</h2><button id="menu-close" type="button" aria-label="Закрыть меню" autofocus>×</button></div>
+    <dialog id="mode-menu" aria-label="Практики и программы">
+      <div class="menu-heading">
+        <button id="install-action" type="button" aria-describedby="install-status">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg>
+          <span>Установить приложение</span>
+        </button>
+        <button id="menu-close" type="button" aria-label="Закрыть меню" autofocus>×</button>
+      </div>
+      <p id="install-status" role="status"></p>
+      <h2>Практики</h2>
       <ul class="mode-list">
         <li><button type="button" data-practice="usual" aria-label="Дыши" aria-pressed="true"><span>Дыши</span></button></li>
         <li><button type="button" data-practice="box" aria-label="Коробочное дыхание" aria-pressed="false"><span>Коробочное дыхание</span></button></li>

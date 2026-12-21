@@ -2,9 +2,9 @@
 
 const base = self.registration.scope;
 const prefix = 'dyshi:' + base + ':';
-const version = prefix + 'v16';
+const version = prefix + 'v17';
 const assets = [
-  './', './style.css?v=16', './app.js?v=16', './controls.js?v=16', './breath.wav', './orb.webp?v=16', './manifest.webmanifest',
+  './', './style.css?v=17', './app.js?v=17', './controls.js?v=17', './breath.wav', './orb.webp?v=17', './manifest.webmanifest',
   './icon-32.png', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'
 ].map(path => new URL(path, base).href);
 
