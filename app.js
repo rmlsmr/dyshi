@@ -124,7 +124,49 @@
 
   const probeData = new Float32Array(512);
   let probe;
-  let muted = false, playing = false;
+  let muted = false, audioStarted = false, signalConfirmed = false;
+  const settings = document.getElementById('audio-settings');
+  const volumeKey = 'dyshi-volume';
+  const audioDefaults = {music:12, breath:100};
+  const volumes = {...audioDefaults};
+  try {
+    const saved = JSON.parse(localStorage.getItem(volumeKey));
+    for (const name of Object.keys(audioDefaults)) {
+      if (Number.isInteger(saved?.[name]) && saved[name] >= 0 && saved[name] <= 100) volumes[name] = saved[name];
+    }
+  } catch {}
+  const volumeInputs = Object.keys(audioDefaults).map(name => {
+    const input = document.getElementById(name + '-volume');
+    const output = document.getElementById(name + '-value');
+    input.addEventListener('input', () => {
+      volumes[name] = Number(input.value);
+      updateVolumes();
+    });
+    return {name,input,output};
+  });
+  function showVolumes() {
+    for (const {name,input,output} of volumeInputs) {
+      input.value = volumes[name];
+      output.value = volumes[name] + '%';
+      input.setAttribute('aria-valuetext', output.value);
+    }
+  }
+  function updateVolumes() {
+    showVolumes();
+    applyMix();
+    try { localStorage.setItem(volumeKey, JSON.stringify(volumes)); } catch {}
+  }
+  showVolumes();
+  document.getElementById('settings-open').addEventListener('click', () => {
+    hideMenu();
+    settings.showModal();
+  });
+  document.getElementById('settings-close').addEventListener('click', () => settings.close());
+  document.getElementById('settings-reset').addEventListener('click', () => {
+    Object.assign(volumes, audioDefaults);
+    updateVolumes();
+  });
+  settings.addEventListener('close', () => menuToggle.focus({preventScroll:true}));
   // Optional local diagnostics for testing a host. No UI, storage or telemetry.
   const checking = window.location?.hash === '#check';
   const check = message => { if (checking) console.info('Дыши · ' + message); };
@@ -142,6 +184,7 @@
   let baseline = wallTime(), offset = 0;
   let hidden = document.hidden;
   let frame, context, pcm, track, fader;
+  let master, breathGain, musicGain, ambient, ambientSource, ambientFade, ambientLoading;
   const buffers = new Map();
   const phaseSamples = new Map();
   let audioZero = 0, last = 0;
@@ -282,7 +325,6 @@
       return;
     }
     const restartFrame = finished;
-    const wasPlaying = playing;
     detach();
     practice = practices[next];
     finished = false;
@@ -299,7 +341,6 @@
     render(last);
     if (restartFrame && !hidden) frame = requestAnimationFrame(draw);
     enable(event);
-    if (track && wasPlaying) setPlaying(true);
     check('practice=' + next);
   }
 
@@ -323,21 +364,80 @@
     }
     return offset + now - baseline;
   }
-  // Do not dismiss the affordance on a click, a scheduled start, or a
-  // successful resume alone. Wait for a non-silent frame after the gain ramp.
-  function setPlaying(value) {
-    playing = value;
-    sound.setAttribute('aria-label', value ? 'Выключить звук' : 'Включить звук');
-    sound.setAttribute('aria-pressed', String(value));
+  function updateSoundButton() {
+    const on = !muted && !hidden && !finished && context?.state === 'running' && !!(track || ambientSource);
+    sound.setAttribute('aria-label', on ? 'Выключить звук' : 'Включить звук');
+    sound.setAttribute('aria-pressed', String(on));
   }
   function confirmSound() {
-    if (playing || !track || !probe || context.state !== 'running') return;
+    if (signalConfirmed || !track || !probe || context.state !== 'running') return;
     probe.getFloatTimeDomainData(probeData);
     if (probeData.some(value => Math.abs(value) > .00016)) {
-      setPlaying(true);
+      signalConfirmed = true;
       check('audio signal confirmed');
     }
   }
+
+  function applyMix() {
+    if (!master) return;
+    const now = context.currentTime;
+    const levels = [[master,muted ? 0 : 1], [breathGain,volumes.breath / 100], [musicGain,volumes.music / 100]];
+    for (const [node,level] of levels) {
+      const gain = node.gain;
+      if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+      else gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(level, now, .02);
+      if (level === 0) gain.setValueAtTime(0, now + .16);
+    }
+  }
+
+  function prepareAmbient() {
+    if (ambient || ambientLoading) return;
+    ambientLoading = true;
+    const decoder = context;
+    fetch('./ambient.wav')
+      .then(response => {
+        if (!response.ok) throw Error('HTTP ' + response.status);
+        return response.arrayBuffer();
+      })
+      .then(bytes => decoder.decodeAudioData(bytes))
+      .then(buffer => {
+        ambient = buffer;
+        join();
+      })
+      .catch(error => check('ambient unavailable: ' + error.message))
+      .finally(() => { ambientLoading = false; });
+  }
+
+  function startAmbient() {
+    if (!ambient || ambientSource) return;
+    const at = context.currentTime;
+    ambientSource = context.createBufferSource();
+    ambientSource.buffer = ambient;
+    ambientSource.loop = true;
+    ambientFade = context.createGain();
+    ambientFade.gain.setValueAtTime(0, at);
+    ambientFade.gain.linearRampToValueAtTime(1, at + .42);
+    ambientSource.connect(ambientFade);
+    ambientFade.connect(musicGain);
+    ambientSource.start(at);
+    updateSoundButton();
+    check('ambient started');
+  }
+
+  function stopAmbient() {
+    if (!ambientSource) return;
+    const at = context.currentTime;
+    const source = ambientSource, fade = ambientFade;
+    ambientSource = ambientFade = null;
+    fade.gain.cancelScheduledValues(at);
+    fade.gain.setTargetAtTime(0, at, .024);
+    source.onended = () => { source.disconnect(); fade.disconnect(); };
+    source.stop(at + .14);
+    updateSoundButton();
+    check('ambient stopped');
+  }
+
   function finishProgram() {
     finished = true;
     engaged = false;
@@ -351,6 +451,7 @@
     countdown.hidden = true;
     countdown.textContent = '';
     detach();
+    stopAmbient();
     check('program complete=' + practice.name);
   }
 
@@ -389,7 +490,9 @@
   }
 
   function join() {
-    if (finished || muted || hidden || !context || context.state !== 'running' || track || !pcm) return;
+    if (finished || hidden || !audioStarted || context?.state !== 'running') return;
+    startAmbient();
+    if (track || !pcm) return;
     const buffer = practiceBuffer();
     const cycle = practice.seconds;
     const now = wallTime();
@@ -407,10 +510,12 @@
     probe = context.createAnalyser();
     probe.fftSize = probeData.length;
     fader.connect(probe);
-    probe.connect(context.destination);
+    probe.connect(breathGain);
     const playbackOffset = at - audioZero;
     source.start(at, practice.finite ? playbackOffset : playbackOffset % cycle);
     track = source;
+    signalConfirmed = false;
+    updateSoundButton();
     source.onended = () => {
       if (track !== source) return;
       offset = last;
@@ -419,7 +524,7 @@
       fader.disconnect();
       probe.disconnect();
       track = fader = probe = null;
-      setPlaying(false);
+      updateSoundButton();
     };
     check('audio=' + context.state + (practice.finite ? ' program=' : ' loop=') + cycle + 's offset=' + (practice.finite ? playbackOffset : playbackOffset % cycle).toFixed(3) + 's');
   }
@@ -433,7 +538,7 @@
     previous.onended = () => { previous.disconnect(); oldGain.disconnect(); oldProbe.disconnect(); };
     previous.stop(time+.045);
     track = fader = probe = null;
-    setPlaying(false);
+    updateSoundButton();
   }
   function changed() {
     if (!context || hidden) return;
@@ -443,17 +548,30 @@
       baseline = wallTime();
       detach();
     }
+    updateSoundButton();
   }
   function enable(event) {
-    if (finished || muted || hidden || !AudioEngine || (track && context.state === 'running')) return;
+    if (finished || hidden || !AudioEngine) return;
     if (event?.type==='keydown' && event.key!=='Enter' && event.key!==' ') return;
+    if (event) audioStarted = true;
+    if (!audioStarted) return;
     if (event && !pcm) prepareAudio();
     try {
       if (!context || context.state === 'closed') {
         buffers.clear();
         context = new AudioEngine({latencyHint:'interactive'});
         context.onstatechange = changed;
+        master = context.createGain();
+        breathGain = context.createGain();
+        musicGain = context.createGain();
+        master.gain.value = muted ? 0 : 1;
+        breathGain.gain.value = volumes.breath / 100;
+        musicGain.gain.value = volumes.music / 100;
+        breathGain.connect(master);
+        musicGain.connect(master);
+        master.connect(context.destination);
       }
+      prepareAmbient();
       if (context.state === 'running') { join(); return; }
       // Resume inside this very gesture, without awaiting audio data first.
       // On touch devices pointerdown can precede activation, hence touchend too.
@@ -471,16 +589,15 @@
   }
 
   function toggleSound(event) {
-    if (playing) {
+    if (audioStarted && !muted && context && (context.state === 'running' || track || ambientSource)) {
       muted = true;
-      offset = Math.max(last, elapsed(wallTime()));
-      baseline = wallTime();
-      detach();
-      check('audio muted');
-      return;
+    } else {
+      muted = false;
+      enable(event);
     }
-    muted = false;
-    enable(event);
+    applyMix();
+    updateSoundButton();
+    check(muted ? 'audio muted' : 'audio unmuted');
   }
 
   function visibility(value) {
@@ -493,7 +610,11 @@
       cancelAnimationFrame(frame);
       holdRing.style.opacity = "0";
       detach();
-      context?.suspend().catch(() => {});
+      stopAmbient();
+      const pausedContext = context;
+      if (pausedContext) setTimeout(() => {
+        if (hidden) pausedContext.suspend().catch(() => {});
+      }, 150);
     } else {
       if (practice.name === 'hoff' && !finished) {
         const {phase} = phaseAt(offset);
@@ -609,15 +730,11 @@
     if (practice.name !== 'hoff' || finished) return;
     const {phase} = phaseAt(last);
     if (phase.kind !== 'hold') return;
-    const wasPlaying = playing;
     detach();
     offset = last = phase.start + phase.duration;
     baseline = wallTime();
     render(last);
-    if (wasPlaying) {
-      enable(event);
-      if (track) setPlaying(true);
-    }
+    if (audioStarted) enable(event);
   });
   quick.addEventListener('click', event => {
     const choice = event.target.closest('[data-practice]');
@@ -640,15 +757,12 @@
   });
   menu.addEventListener('close', () => {
     menuToggle.setAttribute('aria-expanded', 'false');
-    menuToggle.focus({preventScroll:true});
+    if (!settings.open) menuToggle.focus({preventScroll:true});
   });
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
   window.addEventListener('pagehide', () => visibility(true));
   window.addEventListener('pageshow', () => visibility(document.hidden));
-  if (AudioEngine) {
-    enable();
-    prepareAudio();
-  }
+  if (AudioEngine) prepareAudio();
 
   if ('serviceWorker' in navigator && window.isSecureContext) {
     if (checking) {
@@ -657,7 +771,8 @@
         const manifest = await caches.match(key + 'manifest.webmanifest');
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
-        check('v17 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v17') + ' audio=' + cachedBreath?.status);
+        const cachedAmbient = await caches.match(key + 'ambient.wav');
+        check('v18 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v18') + ' audio=' + cachedBreath?.status + ' ambient=' + cachedAmbient?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);
