@@ -22,12 +22,13 @@
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
   <link rel="apple-touch-icon" href="./icon-180.png" sizes="180x180">
-  <link rel="preload" as="image" href="./orb.webp?v=18">
-  <link rel="stylesheet" href="./style.css?v=18">
+  <link rel="preload" as="image" href="./orb.webp?v=19">
+  <link rel="stylesheet" href="./style.css?v=19">
   <link rel="preload" as="fetch" href="./breath.wav" crossorigin="use-credentials">
   <script id="telegram-sdk" async src="https://telegram.org/js/telegram-web-app.js?65" referrerpolicy="no-referrer"></script>
-  <script defer src="./controls.js?v=18"></script>
-  <script defer src="./app.js?v=18"></script>
+  <script defer src="./controls.js?v=19"></script>
+  <script defer src="./guided.js?v=19"></script>
+  <script defer src="./app.js?v=19"></script>
 </head>
 <body>
   <main aria-label="ДЫШИ">
@@ -65,10 +66,10 @@
       <h2>Практики</h2>
       <ul class="mode-list">
         <li><button type="button" data-practice="usual" aria-label="Дыши" aria-pressed="true"><span>Дыши</span></button></li>
-        <li><button type="button" data-practice="box" aria-label="Коробочное дыхание" aria-pressed="false"><span>Коробочное дыхание</span></button></li>
+        <li class="menu-preset"><button type="button" data-practice="box" aria-label="Коробочное дыхание" aria-pressed="false"><span>Коробочное дыхание</span></button><button class="preset-action" data-preset="box" type="button" aria-label="Таймер коробочного дыхания" aria-haspopup="dialog">Таймер</button></li>
         <li><button type="button" data-practice="sigh" aria-label="Физиологический вздох" aria-pressed="false"><span>Физиологический вздох</span></button></li>
         <li><button type="button" data-practice="478" aria-label="4–7–8" aria-pressed="false"><span>4–7–8</span></button></li>
-        <li><button type="button" data-practice="alternate" aria-label="Попеременное дыхание" aria-pressed="false"><span>Попеременное дыхание</span></button></li>
+        <li class="menu-preset"><button type="button" data-practice="alternate" aria-label="Попеременное дыхание" aria-pressed="false"><span>Попеременное дыхание</span></button><button class="preset-action" data-preset="alternate" type="button" aria-label="Таймер Нади Шодханы" aria-haspopup="dialog">Таймер</button></li>
         <li><button type="button" data-practice="belly" aria-label="Дыхание животом" aria-pressed="false"><span>Дыхание животом</span></button></li>
         <li><button type="button" data-practice="lips" aria-label="Выдох через сомкнутые губы" aria-pressed="false"><span>Выдох через сомкнутые губы</span></button></li>
         <li><button type="button" data-practice="bee" aria-label="Дыхание пчелы" aria-pressed="false"><span>Дыхание пчелы</span></button></li>
@@ -83,6 +84,16 @@
         <li><button type="button" data-practice="long" aria-label="Длинный выдох" aria-pressed="false"><span>Длинный выдох</span><small>3:00</small></button></li>
         <li><button type="button" data-practice="square" aria-label="Квадрат" aria-pressed="false"><span>Квадрат</span><small>4:00</small></button></li>
         <li><button type="button" data-practice="smooth" aria-label="Плавный выдох" aria-pressed="false"><span>Плавный выдох</span><small>5:00</small></button></li>
+        <li><button type="button" data-practice="coherent" aria-label="Когерентное дыхание"><span>Когерентное дыхание</span></button></li>
+        <li><button type="button" data-practice="meditation" aria-label="Дыхание с медитацией"><span>Дыхание с медитацией</span><small>10:30</small></button></li>
+        <li><button type="button" data-practice="reset" aria-label="Быстрая перезагрузка"><span>Быстрая перезагрузка</span><small>8:00</small></button></li>
+      </ul>
+      <h2>О техниках</h2>
+      <ul class="mode-list">
+        <li><button type="button" data-info="cellular" aria-haspopup="dialog"><span>Клеточное дыхание</span></button></li>
+        <li><button type="button" data-info="dmt" aria-haspopup="dialog"><span>ДМТ-дыхание</span></button></li>
+        <li><button type="button" data-info="fire" aria-haspopup="dialog"><span>Дыхание огня</span></button></li>
+        <li><button type="button" data-info="alkaline" aria-haspopup="dialog"><span>Щелочное дыхание</span></button></li>
       </ul>
     </dialog>
     <dialog id="audio-settings" aria-labelledby="audio-settings-title">
@@ -100,14 +111,34 @@
       </div>
       <button id="settings-reset" class="settings-button" type="button">Сбросить настройки</button>
     </dialog>
+    <dialog id="guided-intro" class="practice-dialog" aria-labelledby="guided-title">
+      <h2 id="guided-title"></h2>
+      <p id="guided-tip"></p>
+      <label id="guided-rhythm-label">Вдох и выдох <select id="guided-rhythm"></select></label>
+      <label id="guided-length-label">Основная часть <select id="guided-length"></select></label>
+      <p id="guided-duration"></p>
+      <p>Если ритм некомфортен, дышите свободно.</p>
+      <a id="guided-source" hidden target="_blank" rel="noreferrer">Источник оригинальной техники</a>
+      <div class="practice-actions"><button type="button" id="guided-cancel" autofocus>Назад</button><button type="button" id="guided-start">Начать</button></div>
+    </dialog>
+    <dialog id="practice-info" class="practice-dialog" aria-labelledby="info-title">
+      <h2 id="info-title"></h2>
+      <p id="info-description"></p>
+      <a id="info-source" target="_blank" rel="noreferrer">Источник</a>
+      <div class="practice-actions"><button type="button" id="info-close" autofocus>Закрыть</button></div>
+    </dialog>
+    <div id="guided-controls" class="practice-actions" hidden>
+      <button id="guided-skip" type="button" hidden>Пропустить паузу</button>
+      <button id="guided-pause" type="button">Пауза</button>
+      <button id="guided-stop" type="button">Завершить</button>
+    </div>
     <div id="hoff-controls" hidden>
       <button id="hoff-release" type="button" hidden>Дышать сейчас</button>
-      <button id="hoff-stop" type="button">Завершить</button>
     </div>
     <dialog id="hoff-intro" aria-labelledby="hoff-heading">
       <h2 id="hoff-heading">Вим Хофф 2.0</h2>
       <p>Четыре цикла дыхания с задержкой и восстановлением. Выполняйте сидя или лёжа. Не делайте это в воде, перед нырянием или за рулём.</p>
-      <p>Дышите без усилия. При желании вдохнуть нажмите «Дышать сейчас». При головокружении или дискомфорте завершите практику.</p>
+      <p>Дышите без усилия. При желании вдохнуть нажмите «Дышать сейчас». При головокружении или дискомфорте сразу дышите как обычно. Чтобы выйти из практики, переключите режим или закройте приложение.</p>
       <div class="hoff-actions"><button id="hoff-cancel" type="button" autofocus>Назад</button><button id="hoff-start" type="button">Начать</button></div>
     </dialog>
   </main>

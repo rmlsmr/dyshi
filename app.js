@@ -32,16 +32,21 @@
     square: repeat(phasesByPractice.box, 15),
     smooth: [...repeat(phasesByPractice.usual, 6), ...repeat(longExhale, 18), ...repeat(phasesByPractice.usual, 6)]
   };
-  const practices = Object.fromEntries(Object.entries({...phasesByPractice, ...programs}).map(([name, entries]) => {
+  const guided = window.DyshiGuided;
+  function compile(name,entries,finite,configured = false) {
     let seconds = 0, from = 0;
-    const phases = entries.map(([kind, duration, to, cue]) => {
-      const phase = {kind, duration, from, to, cue: cue || '', start: seconds};
+    const phases = entries.map(([kind,duration,to,cue,voice]) => {
+      const phase = {kind,duration,from,to,cue:cue || '',voice,start:seconds};
       seconds += duration;
       from = to;
       return phase;
     });
-    return [name, {name, phases, seconds, finite:Object.hasOwn(programs, name)}];
-  }));
+    return {name,phases,seconds,finite,configured};
+  }
+  const practices = Object.fromEntries(Object.entries({...phasesByPractice,...programs})
+    .map(([name,entries]) => [name,compile(name,entries,Object.hasOwn(programs,name))]));
+  const guidedOnly = new Set(['coherent','meditation','reset']);
+  for (const name of guidedOnly) practices[name] = compile(name,guided.phases(name),true,true);
   let practice = practices.usual;
   let finished = false;
   const rate = 24000;
@@ -68,6 +73,15 @@
   const hoffIntro = document.getElementById('hoff-intro');
   const hoffControls = document.getElementById('hoff-controls');
   const hoffRelease = document.getElementById('hoff-release');
+  const guidedIntro = document.getElementById('guided-intro');
+  const guidedControls = document.getElementById('guided-controls');
+  const guidedSkip = document.getElementById('guided-skip');
+  const pauseButton = document.getElementById('guided-pause');
+  const infoDialog = document.getElementById('practice-info');
+  const rhythmSelect = document.getElementById('guided-rhythm');
+  const lengthSelect = document.getElementById('guided-length');
+  let guidedChoice, guidedPaused = false;
+  let cues;
   let pendingHoff;
   let choices = [...quick.children];
   const menuChoices = [...menu.querySelectorAll('[data-practice]')];
@@ -120,6 +134,51 @@
 
   function hideMenu() {
     if (menu.open) menu.close();
+  }
+
+  function populate(select, values, selected, format) {
+    select.replaceChildren(...(values || []).map(value => new Option(format(value),String(value),false,value === selected)));
+    select.parentElement.hidden = !values;
+  }
+
+  function selectedGuidedPhases() {
+    const name = guidedChoice.dataset.practice;
+    return guided.phases(name,Number(rhythmSelect.value),Number(lengthSelect.value));
+  }
+
+  function showGuidedDuration() {
+    const total = selectedGuidedPhases()?.reduce((sum,phase) => sum + phase[1],0);
+    if (total === undefined) return;
+    document.getElementById('guided-duration').textContent =
+      'Всего ' + Math.floor(total / 60) + ':' + String(total % 60).padStart(2,'0');
+  }
+
+  function openGuided(choice) {
+    guidedChoice = choice;
+    const name = choice.dataset.practice, config = guided.config[name];
+    document.getElementById('guided-title').textContent = config.title;
+    document.getElementById('guided-tip').textContent = config.tip;
+    populate(rhythmSelect,config.rhythms,config.rhythm,n => {
+      const phases = name === 'box' ? [n,n,n,n] : [n,n];
+      return phases.join('–') + ' с';
+    });
+    const length = document.getElementById('guided-length-label');
+    length.firstChild.textContent = config.cycles ? 'Циклы ' : 'Основная часть ';
+    populate(lengthSelect,config.minutes || config.cycles,config.length,n => config.minutes ? n + ' мин' : String(n));
+    showGuidedDuration();
+    const source = document.getElementById('guided-source');
+    source.hidden = !config.source;
+    if (config.source) source.href = config.source;
+    else source.removeAttribute('href');
+    guidedIntro.showModal();
+  }
+
+  function openInfo(name) {
+    const [title,description,source] = guided.information[name];
+    document.getElementById('info-title').textContent = title;
+    document.getElementById('info-description').textContent = description;
+    document.getElementById('info-source').href = source;
+    infoDialog.showModal();
   }
 
   const probeData = new Float32Array(512);
@@ -201,7 +260,7 @@
   }
 
   async function keepScreenOn() {
-    if (!engaged || hidden || finished || document.hidden || screenLock || !navigator.wakeLock) return;
+    if (!engaged || hidden || finished || guidedPaused || document.hidden || screenLock || !navigator.wakeLock) return;
     if (requestingLock) {
       retryLock = true;
       return;
@@ -209,7 +268,7 @@
     requestingLock = true;
     try {
       const lock = await navigator.wakeLock.request('screen');
-      if (!engaged || hidden || finished || document.hidden) {
+      if (!engaged || hidden || finished || guidedPaused || document.hidden) {
         await lock.release();
         return;
       }
@@ -262,7 +321,13 @@
       target.set(pcm);
     } else {
       for (const phase of practice.phases) {
-        if (phase.kind !== 'hold' && phase.kind !== 'rest') target.set(samplesForPhase(phase), phase.start * rate);
+        const at = phase.start * rate;
+        if (phase.kind !== 'hold' && phase.kind !== 'rest') target.set(samplesForPhase(phase),at);
+        const range = phase.voice && window.DyshiCueRanges[phase.voice];
+        if (cues && range) {
+          const [start,length] = range;
+          for (let i = 0; i < Math.min(length,phase.duration * rate); i++) target[at+i] = target[at+i] * .72 + cues[start+i];
+        }
       }
     }
     if (!practice.finite) buffers.set(practice.name, buffer);
@@ -306,8 +371,13 @@
     ], {duration:2400, fill:'both'});
   }
 
-  function selectPractice(choice, event, confirmed = false) {
+  function selectPractice(choice, event, confirmed = false, configured) {
     const next = choice.dataset.practice;
+    if (guidedOnly.has(next) && !configured) {
+      openGuided(choice);
+      return;
+    }
+    const selected = configured || practices[next];
     if (next === 'hoff' && !confirmed && practice.name !== 'hoff') {
       pendingHoff = choice;
       hoffIntro.showModal();
@@ -318,16 +388,20 @@
       hoffIntro.showModal();
       return;
     }
-    if (practice.name === next && !finished) {
+    if (practice === selected && !finished) {
       engagePractice();
       record(next);
       enable(event);
       return;
     }
-    const restartFrame = finished;
+    const restartFrame = finished || guidedPaused;
     detach();
-    practice = practices[next];
+    practice = selected;
     finished = false;
+    guidedPaused = false;
+    guidedControls.hidden = !practice.configured;
+    guidedSkip.hidden = true;
+    pauseButton.textContent = 'Пауза';
     engagePractice();
     hoffControls.hidden = next !== 'hoff';
     hoffRelease.hidden = true;
@@ -339,6 +413,7 @@
     tip.textContent = tips[next] || '';
     showPracticeTitle(choice.getAttribute('aria-label'));
     render(last);
+    lastDraw = wallTime();
     if (restartFrame && !hidden) frame = requestAnimationFrame(draw);
     enable(event);
     check('practice=' + next);
@@ -356,7 +431,7 @@
   }
 
   function elapsed(now) {
-    if (hidden) return offset;
+    if (hidden || guidedPaused) return offset;
     if (track && context.state === 'running') {
       const heard = speakerTime(now) - audioZero;
       // Keep progressing through the short pre-roll on devices with warm-up latency.
@@ -444,6 +519,8 @@
     releaseScreen();
     orb.style.transform = 'scale(0.420000)';
     holdRing.style.opacity = '0';
+    guidedControls.hidden = true;
+    if (practice.configured) side.textContent = '';
     if (practice.name === 'hoff') {
       hoffControls.hidden = true;
       if (side) side.textContent = '';
@@ -468,6 +545,7 @@
       countdown.hidden = time < 2.4 || titleAnimation?.playState === 'running';
     }
     const {phase, part} = phaseAt(time);
+    if (practice.configured) guidedSkip.hidden = phase.kind !== 'hold';
     if (practice.name === 'hoff') {
       const holding = phase.kind === 'hold';
       if (hoffRelease.hidden === holding) hoffRelease.hidden = !holding;
@@ -482,15 +560,51 @@
     holdRing.style.opacity = glow.toFixed(3);
     if (side && side.textContent !== phase.cue) side.textContent = phase.cue;
   }
+  let lastDraw;
   function draw() {
-    last = Math.max(last, elapsed(wallTime()));
+    const now = wallTime();
+    if (practice.configured && lastDraw && now - lastDraw > 2.5 && !finished) {
+      pauseGuided();
+      return;
+    }
+    lastDraw = now;
+    last = Math.max(last,elapsed(now));
     render(last);
     confirmSound();
-    if (!hidden && !finished) frame = requestAnimationFrame(draw);
+    if (!hidden && !finished && !guidedPaused) frame = requestAnimationFrame(draw);
+  }
+
+  function pauseGuided() {
+    if (!practice.configured || guidedPaused || finished) return;
+    const {phase} = phaseAt(last);
+    offset = last = phase.kind === 'hold' ? phase.start + phase.duration : last;
+    guidedPaused = true;
+    cancelAnimationFrame(frame);
+    detach();
+    stopAmbient();
+    releaseScreen();
+    guidedSkip.hidden = true;
+    holdRing.style.opacity = '0';
+    orb.style.transform = 'scale(0.42)';
+    side.textContent = 'Дышите свободно';
+    pauseButton.textContent = 'Продолжить';
+  }
+
+  function resumeGuided(event) {
+    if (!guidedPaused) {
+      pauseGuided();
+      return;
+    }
+    guidedPaused = false;
+    lastDraw = baseline = wallTime();
+    pauseButton.textContent = 'Пауза';
+    draw();
+    engagePractice();
+    enable(event);
   }
 
   function join() {
-    if (finished || hidden || !audioStarted || context?.state !== 'running') return;
+    if (finished || hidden || guidedPaused || !audioStarted || context?.state !== 'running') return;
     startAmbient();
     if (track || !pcm) return;
     const buffer = practiceBuffer();
@@ -551,7 +665,7 @@
     updateSoundButton();
   }
   function enable(event) {
-    if (finished || hidden || !AudioEngine) return;
+    if (finished || hidden || guidedPaused || !AudioEngine) return;
     if (event?.type==='keydown' && event.key!=='Enter' && event.key!==' ') return;
     if (event) audioStarted = true;
     if (!audioStarted) return;
@@ -604,6 +718,8 @@
     if (value === hidden) return;
     const now = wallTime();
     if (value) {
+      if (practice.name === 'hoff' && !finished) finishProgram();
+      if (practice.configured && !finished) pauseGuided();
       offset = Math.max(last, elapsed(now));
       hidden = true;
       releaseScreen();
@@ -616,12 +732,9 @@
         if (hidden) pausedContext.suspend().catch(() => {});
       }, 150);
     } else {
-      if (practice.name === 'hoff' && !finished) {
-        const {phase} = phaseAt(offset);
-        if (phase.kind === 'hold') offset = last = phase.start + phase.duration;
-      }
-      baseline = now;
+      baseline = lastDraw = now;
       hidden = false;
+      if (finished || guidedPaused) return;
       draw();
       keepScreenOn();
       enable();
@@ -664,7 +777,7 @@
 
   window.addEventListener('touchstart', event => {
     swipe = undefined;
-    if (menu.open || hoffIntro.open || event.touches.length !== 1 || overControl(event.target) || isZoomed()) return;
+    if (menu.open || hoffIntro.open || guidedIntro.open || infoDialog.open || settings.open || event.touches.length !== 1 || overControl(event.target) || isZoomed()) return;
     const {identifier, clientX:x, clientY:y} = event.touches[0];
     if (x <= edge || x >= window.innerWidth - edge ||
         y <= edge || y >= window.innerHeight - edge) return;
@@ -696,7 +809,7 @@
     const current = choices.findIndex(choice => choice.dataset.practice === practice.name);
     const step = dx < 0 ? 1 : -1;
     let index = current + step;
-    if (choices[index]?.dataset.practice === 'hoff') index += step;
+    while (choices[index] && (choices[index].dataset.practice === 'hoff' || guidedOnly.has(choices[index].dataset.practice))) index += step;
     if (choices[index]) selectPractice(choices[index], event);
   }, swipeListener);
 
@@ -704,7 +817,7 @@
   draw();
   for (const type of ['pointerdown','pointerup','touchend','click','keydown']) {
     window.addEventListener(type, event => {
-      if (!event.target?.closest?.('.bottom-controls, #hoff-controls, [data-practice], #menu-toggle, dialog')) enable(event);
+      if (!event.target?.closest?.('.bottom-controls, #hoff-controls, #guided-controls, [data-practice], #menu-toggle, dialog')) enable(event);
     }, {passive:true, capture:true});
   }
   document.querySelector('main').addEventListener('click', event => {
@@ -720,14 +833,8 @@
     hoffIntro.close();
     if (choice) selectPractice(choice, event, true);
   });
-  document.getElementById('hoff-stop').addEventListener('click', () => {
-    if (practice.name === 'hoff' && !finished) {
-      cancelAnimationFrame(frame);
-      finishProgram();
-    }
-  });
-  hoffRelease.addEventListener('click', event => {
-    if (practice.name !== 'hoff' || finished) return;
+  function skipHold(event) {
+    if (finished || guidedPaused) return;
     const {phase} = phaseAt(last);
     if (phase.kind !== 'hold') return;
     detach();
@@ -735,7 +842,28 @@
     baseline = wallTime();
     render(last);
     if (audioStarted) enable(event);
+  }
+  hoffRelease.addEventListener('click',skipHold);
+  guidedSkip.addEventListener('click',skipHold);
+  pauseButton.addEventListener('click',resumeGuided);
+  document.getElementById('guided-stop').addEventListener('click', () => {
+    cancelAnimationFrame(frame);
+    finishProgram();
   });
+  document.getElementById('guided-start').addEventListener('click', event => {
+    const phases = selectedGuidedPhases();
+    if (!phases) return;
+    guidedIntro.close();
+    selectPractice(guidedChoice,event,true,compile(guidedChoice.dataset.practice,phases,true,true));
+  });
+  rhythmSelect.addEventListener('change',showGuidedDuration);
+  lengthSelect.addEventListener('change',showGuidedDuration);
+  document.getElementById('guided-cancel').addEventListener('click',() => guidedIntro.close());
+  document.getElementById('info-close').addEventListener('click',() => infoDialog.close());
+  for (const dialog of [guidedIntro,infoDialog]) {
+    dialog.addEventListener('close',() => menuToggle.focus({preventScroll:true}));
+  }
+
   quick.addEventListener('click', event => {
     const choice = event.target.closest('[data-practice]');
     if (choice) selectPractice(choice, event);
@@ -749,6 +877,14 @@
           event.clientY < rect.top || event.clientY > rect.bottom) hideMenu();
       return;
     }
+    const preset = event.target.closest('[data-preset]');
+    const info = event.target.closest('[data-info]');
+    if (preset || info) {
+      hideMenu();
+      if (preset) openGuided(menuChoices.find(choice => choice.dataset.practice === preset.dataset.preset));
+      else openInfo(info.dataset.info);
+      return;
+    }
     const choice = event.target.closest('[data-practice]');
     if (choice) {
       hideMenu();
@@ -757,12 +893,21 @@
   });
   menu.addEventListener('close', () => {
     menuToggle.setAttribute('aria-expanded', 'false');
-    if (!settings.open) menuToggle.focus({preventScroll:true});
+    if (!settings.open && !guidedIntro.open && !infoDialog.open && !hoffIntro.open) menuToggle.focus({preventScroll:true});
   });
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
   window.addEventListener('pagehide', () => visibility(true));
   window.addEventListener('pageshow', () => visibility(document.hidden));
-  if (AudioEngine) prepareAudio();
+  if (AudioEngine) {
+    prepareAudio();
+    fetch('./cues.wav').then(response => {
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      return response.arrayBuffer();
+    }).then(bytes => {
+      const wav = new DataView(bytes);
+      cues = Float32Array.from({length:(wav.byteLength-44) / 2},(_,i) => wav.getInt16(44+i*2,true)/32768);
+    }).catch(error => check('voice cues unavailable: ' + error.message));
+  }
 
   if ('serviceWorker' in navigator && window.isSecureContext) {
     if (checking) {
@@ -772,7 +917,8 @@
         const shell = await caches.match(key);
         const cachedBreath = await caches.match(key + 'breath.wav');
         const cachedAmbient = await caches.match(key + 'ambient.wav');
-        check('v18 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v18') + ' audio=' + cachedBreath?.status + ' ambient=' + cachedAmbient?.status);
+        const cachedCues = await caches.match(key + 'cues.wav');
+        check('v19 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v19') + ' audio=' + cachedBreath?.status + ' ambient=' + cachedAmbient?.status + ' cues=' + cachedCues?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);

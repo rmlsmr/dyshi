@@ -2,7 +2,7 @@
 
 const base = self.registration.scope;
 const prefix = 'dyshi:' + base + ':';
-const version = prefix + 'v18';
+const version = prefix + 'v19';
 const assets = [
   './', './style.css?v=17', './app.js?v=17', './controls.js?v=17', './breath.wav', './ambient.wav', './orb.webp?v=17', './manifest.webmanifest',
   './icon-32.png', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'

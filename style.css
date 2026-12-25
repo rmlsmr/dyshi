@@ -9,7 +9,7 @@
   --lilac: hue-rotate(43deg) saturate(.55) brightness(1.04);
   --slate: hue-rotate(27deg) saturate(.47) brightness(.925);
   --iris: hue-rotate(60deg) saturate(.65) brightness(1.005);
-  --orb-image: url("./orb.webp?v=18");
+  --orb-image: url("./orb.webp?v=19");
   background: #eaf4ff;
   --size: min(84vw, 67vh, 720px);
   --lift: min(1vh, 10px);
@@ -558,3 +558,43 @@ main:has(#hoff-controls:not([hidden])) #side {
 [data-theme="night"] #audio-settings::backdrop { background: #090f20a8; }
 [data-theme="night"] .volume-setting input { accent-color: #aabfee; }
 [data-theme="night"] #settings-reset { border-color: #4a5d83; }
+
+.mode-list .menu-preset { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+.mode-list .preset-action { display: block; width: auto; font-weight: 560; }
+.mode-list .preset-action::before { display: none; }
+.practice-dialog {
+  width: min(385px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  padding: 18px;
+  border: 1px solid #d6e4f5;
+  border-radius: 20px;
+  color: #294870;
+  background: #f5faff;
+  font: 450 .875rem/1.45 system-ui,sans-serif;
+}
+.practice-dialog h2 { font-size: 1.12rem; margin-top: 0; }
+.practice-dialog::backdrop { background: #304a7640; }
+.practice-dialog label:not([hidden]) { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 7px 0; }
+.practice-dialog select { min-height: 44px; font: inherit; color: inherit; max-width: 51%; }
+.practice-dialog a { color: inherit; }
+.practice-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.practice-actions button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #c8d8ec;
+  border-radius: 12px;
+  color: inherit;
+  background: #edf5ff;
+  font: 530 .78rem/1.25 system-ui,sans-serif;
+  cursor: pointer;
+}
+#guided-controls {
+  position: absolute; z-index: 2; width: min(95%, 410px); left: 50%; transform: translateX(-50%);
+  bottom: calc(63px + env(safe-area-inset-bottom, 0px)); justify-content: center; color: #294870;
+}
+#guided-controls[hidden] { display: none; }
+main:has(#guided-controls:not([hidden])) #side { bottom: max(calc(127px + env(safe-area-inset-bottom, 0px)), 20vh); }
+[data-theme="night"] .practice-dialog { color: #e0e8fa; background: #1d2941; border-color: #3c4b67; }
+[data-theme="night"] .practice-dialog::backdrop { background: #090f20a8; }
+[data-theme="night"] #guided-controls { color: #e0e8fa; }
+[data-theme="night"] .practice-actions button { background: #293957; border-color: #4a5d83; }
