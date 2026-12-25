@@ -918,7 +918,7 @@
         const cachedBreath = await caches.match(key + 'breath.wav');
         const cachedAmbient = await caches.match(key + 'ambient.wav');
         const cachedCues = await caches.match(key + 'cues.wav');
-        check('v19 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v19') + ' audio=' + cachedBreath?.status + ' ambient=' + cachedAmbient?.status + ' cues=' + cachedCues?.status);
+        check('v20 cache=' + (await caches.keys()).includes('dyshi:' + key + ':v20') + ' audio=' + cachedBreath?.status + ' ambient=' + cachedAmbient?.status + ' cues=' + cachedCues?.status);
         check('worker=' + registration.active?.state + ' controlled=' + !!navigator.serviceWorker.controller
           + ' shell=' + shell?.status + ' manifest=' + manifest?.status
           + ' display=' + (await manifest?.json())?.display);

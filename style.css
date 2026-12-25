@@ -9,7 +9,7 @@
   --lilac: hue-rotate(43deg) saturate(.55) brightness(1.04);
   --slate: hue-rotate(27deg) saturate(.47) brightness(.925);
   --iris: hue-rotate(60deg) saturate(.65) brightness(1.005);
-  --orb-image: url("./orb.webp?v=19");
+  --orb-image: url("./orb.webp?v=20");
   background: #eaf4ff;
   --size: min(84vw, 67vh, 720px);
   --lift: min(1vh, 10px);
